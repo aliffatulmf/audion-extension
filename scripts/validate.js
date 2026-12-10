@@ -1,0 +1,84 @@
+import { spawnSync } from "node:child_process";
+import { readdir, readFile, stat } from "node:fs/promises";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import assert from "node:assert/strict";
+
+const root = resolve(import.meta.dirname, "..");
+const extension = resolve(root, "extension");
+const manifest = JSON.parse(
+  await readFile(resolve(extension, "manifest.json"), "utf8")
+);
+
+assert.equal(manifest.manifest_version, 3);
+assert.equal(manifest.incognito, "spanning");
+assert.equal(manifest.background?.type, "module");
+assert.deepEqual([...manifest.permissions].sort(), ["storage", "tabs"]);
+for (const key of [
+  "host_permissions",
+  "optional_host_permissions",
+  "optional_permissions",
+  "content_scripts",
+  "web_accessible_resources",
+  "sandbox",
+]) {
+  assert.equal(
+    Object.hasOwn(manifest, key),
+    false,
+    "Unexpected manifest field " + key
+  );
+}
+
+async function localFile(from, target, suffix) {
+  assert.equal(typeof target, "string");
+  const path = resolve(from, target);
+  const local = relative(extension, path);
+  assert(
+    !isAbsolute(target) &&
+      !isAbsolute(local) &&
+      local !== ".." &&
+      !local.startsWith(".." + sep)
+  );
+  assert(
+    path.endsWith(suffix) && (await stat(path)).isFile(),
+    "Invalid extension file " + target
+  );
+  return path;
+}
+
+await localFile(extension, manifest.background.service_worker, ".js");
+const popup = await localFile(
+  extension,
+  manifest.action?.default_popup,
+  ".html"
+);
+const html = await readFile(popup, "utf8");
+const script = html.match(
+  /<script\s+src="([^"]+)"\s+type="module"\s*>\s*<\/script>/u
+);
+const stylesheet = html.match(
+  /<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?>/u
+);
+assert(script && stylesheet, "Missing popup module or stylesheet");
+await localFile(dirname(popup), script[1], ".js");
+await localFile(dirname(popup), stylesheet[1], ".css");
+
+for (const directory of [
+  extension,
+  resolve(root, "scripts"),
+  resolve(root, "tests"),
+]) {
+  for (const entry of await readdir(directory, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (!entry.isFile() || !entry.name.endsWith(".js")) continue;
+    const path = resolve(entry.parentPath, entry.name);
+    const syntax = spawnSync(process.execPath, ["--check", path], {
+      stdio: "inherit",
+    });
+    if (syntax.error) throw syntax.error;
+    if (syntax.status !== 0) process.exit(syntax.status ?? 1);
+  }
+}
+
+console.log("Manifest, extension assets, and JavaScript syntax passed.");

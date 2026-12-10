@@ -1,0 +1,27 @@
+{
+  "name": "audio-muter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --expose-gc ./node_modules/mocha/bin/mocha.js \"tests/*.test.js\" --ignore \"tests/rule-performance.test.js\"",
+    "test:memory": "node --expose-gc ./node_modules/mocha/bin/mocha.js tests/memory.test.js",
+    "test:performance": "node ./node_modules/mocha/bin/mocha.js tests/rule-performance.test.js",
+    "check": "node scripts/validate.js",
+    "validate": "npm run check && npm test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "icons": "node scripts/make-icons.js",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "mocha": "^10.7.0",
+    "prettier": "3.10.2",
+    "sharp": "^0.35.6"
+  }
+}

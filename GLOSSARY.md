@@ -1,0 +1,41 @@
+# Audio Muter
+
+Audio Muter applies locally configured audio rules to browser tabs in regular and authorized private windows.
+
+## Language
+
+**Rule text**:
+The authored text containing rules, comments, blank lines, and formatting.
+
+**Conflicting draft**:
+A locally saved edit that overlaps another change to the **Rule text** and awaits review before it can become active.
+
+**Hostname rule**:
+A rule for a hostname and its subdomains. An IP address matches itself.
+
+**Exact URL rule**:
+A rule for one normalized web address, including its path, query, and fragment. A scheme-less rule covers the corresponding HTTP and HTTPS addresses.
+
+**Regex rule**:
+A JavaScript regular expression matched against the complete serialized tab URL.
+
+**Rule membership**:
+The presence of a corresponding **Hostname rule** or **Exact URL rule** in the **Rule text**.
+
+**Rule match**:
+A tab URL satisfies at least one configured rule.
+
+**Incognito Auto-Mute**:
+The preference for keeping all tabs muted across authorized private windows, including newly opened tabs. It defaults to On and applies independently of a **Rule match**.
+
+**Effective mute state**:
+Whether the browser currently mutes a tab.
+
+**Mute ownership**:
+The browser's attribution of the current mute to the user, Audio Muter, or another extension.
+
+**Displayed URL**:
+The tab address as shown in the popup, truncated to 500 characters. It is a display projection of the tab's address, not a stored or logged value.
+
+**Rule format help**:
+The dismissible modal that explains how to write **Rule text**, shown from an info icon beside the editor label.
