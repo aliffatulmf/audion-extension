@@ -44,6 +44,19 @@ assert(script && stylesheet, "Missing popup module or stylesheet");
 await localFile(dirname(popup), script[1], ".js");
 await localFile(dirname(popup), stylesheet[1], ".css");
 
+const markupIds = new Set([...html.matchAll(/\bid="([^"]+)"/gu)].map((match) => match[1]));
+const popupSource = await readFile(resolve(dirname(popup), script[1]), "utf8");
+for (const attribute of ["aria-describedby", "aria-labelledby"]) {
+  const references = new RegExp(`"${attribute}",\\s*([^)\\n]*)\\)`, "gu");
+  for (const match of popupSource.matchAll(references)) {
+    for (const [, ids] of match[1].matchAll(/"([^"]+)"/gu)) {
+      for (const id of ids.split(/\s+/u)) {
+        assert(markupIds.has(id), `popup.js points ${attribute} at #${id}, which popup.html does not define`);
+      }
+    }
+  }
+}
+
 for (const path of [
   ...Object.values(manifest.icons ?? {}),
   ...Object.values(manifest.action?.default_icon ?? {}),

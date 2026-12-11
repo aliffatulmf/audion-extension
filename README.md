@@ -7,7 +7,7 @@ every matching tab is muted as it loads, navigates, or as your rules change.
 ## Features
 
 - Mutes any tab whose address matches one of your rules, and releases the mute when no rule matches anymore.
-- Shows a red speaker icon for a muted tab and a green one for an unmuted tab, mirrored by an **On** / **Off** pill in the popup.
+- Shows a distinct speaker icon per mute state, mirrored by an **On** / **Off** pill in the popup.
 - **Mute All Tabs** silences every accessible tab in every window, including private windows, no matter what the rules say.
 - **Incognito Auto-Mute** keeps private-window tabs muted as they open. It is On by default once you allow private-window access.
 - Saves each edit as you type and applies the rules when you leave the editor, so closing the popup never loses your work.

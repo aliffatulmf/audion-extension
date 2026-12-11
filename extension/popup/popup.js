@@ -114,16 +114,11 @@ function renderInspection(data) {
   const hostname = $("hostname");
   hostname.textContent = tab.hostnameLabel ?? (tab.id === undefined ? "No active tab" : "Unsupported URL");
   hostname.title = tab.hostnameLabel ?? "";
-  const address = $("tab-address");
   const preview = $("url");
   const page = tab.page ?? "";
   const trimmedPage = truncateUrlForDisplay(page);
-  if (preview.textContent !== trimmedPage) {
-    address.open = false;
-    preview.textContent = trimmedPage;
-    $("full-url").textContent = trimmedPage;
-  }
-  address.hidden = !page;
+  if (preview.textContent !== trimmedPage) preview.textContent = trimmedPage;
+  preview.hidden = !page;
 
   const mute = $("mute-state");
   mute.hidden = typeof tab.muted !== "boolean";
@@ -147,7 +142,10 @@ function renderInspection(data) {
       ? "Showing " + data.issues.length + " of " + data.issueCount + " skipped lines"
       : "Invalid rules skipped";
   rules.setAttribute("aria-invalid", String(hasIssues));
-  rules.setAttribute("aria-describedby", hasIssues ? "rule-help rule-issues-label issue-list" : "rule-help");
+  rules.setAttribute(
+    "aria-describedby",
+    hasIssues ? "info-button rule-issues-label issue-list" : "info-button"
+  );
   $("issue-list").replaceChildren(
     ...data.issues.map(({ line, message }) => {
       const item = document.createElement("li");

@@ -44,7 +44,7 @@ Whether the browser currently mutes a tab.
 The browser's attribution of the current mute to the user, Audio Muter, or another extension.
 
 **Displayed URL**:
-The tab address as shown in the popup, truncated to 50 characters with a trailing ellipsis when shortened. It is a display projection of the tab's address, not a stored or logged value.
+The tab address as shown in the popup, truncated to 50 characters with a trailing ellipsis when shortened. It is a display projection of the tab's address, not a stored or logged value, and the popup shows only this projection, never the untruncated address.
 
 **Rule format help**:
 The dismissible modal that explains how to write **Rule text**, shown from an info icon beside the editor label.
