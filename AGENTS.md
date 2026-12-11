@@ -1,6 +1,7 @@
 # Working on Audio Muter
 
 - Use [GLOSSARY.md](GLOSSARY.md) for domain terms and record durable trade-offs in [docs/adr](docs/adr).
+- `.agents/skills` is gitignored; restore the pinned skills with `npx skills install` after a fresh clone.
 - A single script or bounded fix needs no design doc: settle the open decisions inline, then build. Reserve the design-doc gate for changes that alter extension/ behaviour or persisted storage.
 - Keep the extension directly loadable from extension/ as Chromium MV3. Use native ES modules, HTML, and CSS, with npm and Node for local checks. Justify any new dependency or permission against a concrete requirement.
 - Keep URL and matching logic independent of browser APIs. Put persistence and write ordering in storage, browser event coordination and mute ownership in background, and UI rendering and input in popup.
