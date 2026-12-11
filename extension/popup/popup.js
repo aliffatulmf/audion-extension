@@ -63,7 +63,7 @@ function renderActions() {
   const writing = autosave.active > 0;
   const unavailable =
     !supported || writing || autosave.localTextWins || currentTabRevision !== state?.revision;
-  hostnameButton.textContent = hostname ? "Unmute Hostname" : "Mute Hostname";
+  hostnameButton.textContent = hostname ? "Unmute Domain" : "Mute Domain";
   urlButton.textContent = url ? "Unmute URL" : "Mute URL";
   hostnameButton.disabled = unavailable || !canToggleHostname;
   urlButton.disabled = unavailable;
