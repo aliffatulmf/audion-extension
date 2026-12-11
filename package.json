@@ -16,12 +16,9 @@
     "format:check": "prettier --check .",
     "icons": "node scripts/make-icons.js",
     "crx": "node scripts/build-crx.js",
-    "verify:crx": "node scripts/verify-crx.js",
-    "prepare": "husky"
+    "verify:crx": "node scripts/verify-crx.js"
   },
   "devDependencies": {
-    "husky": "^9.1.7",
-    "lint-staged": "^17.7.0",
     "mocha": "^10.7.0",
     "prettier": "3.10.2",
     "sharp": "^0.35.6"
