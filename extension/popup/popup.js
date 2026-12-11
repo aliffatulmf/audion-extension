@@ -3,6 +3,7 @@ import { RULE_STORAGE_KEY } from "../storage/rule-storage.js";
 import { truncateUrlForDisplay } from "../core/url-utils.js";
 import { ERROR_MESSAGES as E } from "../core/error-messages.js";
 import { createAutosave } from "./autosave.js";
+import { actionLabels } from "./labels.js";
 
 const $ = (id) => document.getElementById(id);
 const rules = $("rules");
@@ -63,8 +64,9 @@ function renderActions() {
   const writing = autosave.active > 0;
   const unavailable =
     !supported || writing || autosave.localTextWins || currentTabRevision !== state?.revision;
-  hostnameButton.textContent = hostname ? "Unmute Domain" : "Mute Domain";
-  urlButton.textContent = url ? "Unmute URL" : "Mute URL";
+  const labels = actionLabels(currentTab);
+  hostnameButton.textContent = labels.hostname;
+  urlButton.textContent = labels.url;
   hostnameButton.disabled = unavailable || !canToggleHostname;
   urlButton.disabled = unavailable;
   applyDraftButton.disabled = writing || autosave.localTextWins;
