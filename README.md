@@ -16,13 +16,13 @@ every matching tab is muted as it loads, navigates, or as your rules change.
 
 Enter one rule per line. Blank lines and lines starting with `#` are comments.
 
-| Rule             | Example                             | Matches                                                      |
-| ---------------- | ----------------------------------- | ------------------------------------------------------------ |
-| Hostname         | example.com                         | The hostname and its subdomains. IP addresses match exactly. |
-| Subdomain        | api.example.com                     | The subdomain and its descendants.                           |
-| Scheme-less URL  | example.com/api?v=1#top             | The normalized HTTP and HTTPS versions of that exact URL.    |
-| Absolute URL     | https://example.com/api?v=1#top     | That exact normalized URL, including its scheme.             |
-| JavaScript regex | `/^https?:\/\/.*\.example\.com\//i` | The matching complete serialized HTTP or HTTPS URL.          |
+| Rule             | Example                             | Matches                                                    |
+| ---------------- | ----------------------------------- | ---------------------------------------------------------- |
+| Domain           | example.com                         | The domain and its subdomains. IP addresses match exactly. |
+| Subdomain        | api.example.com                     | The subdomain and its descendants.                         |
+| Scheme-less URL  | example.com/api?v=1#top             | The normalized HTTP and HTTPS versions of that exact URL.  |
+| Absolute URL     | https://example.com/api?v=1#top     | That exact normalized URL, including its scheme.           |
+| JavaScript regex | `/^https?:\/\/.*\.example\.com\//i` | The matching complete serialized HTTP or HTTPS URL.        |
 
 ## Install
 

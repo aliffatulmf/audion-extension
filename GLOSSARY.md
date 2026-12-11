@@ -10,8 +10,8 @@ The authored text containing rules, comments, blank lines, and formatting.
 **Conflicting draft**:
 A locally saved edit that overlaps another change to the **Rule text** and awaits review before it can become active.
 
-**Hostname rule**:
-A rule for a hostname and its subdomains. An IP address matches itself.
+**Domain rule**:
+A rule for a domain and its subdomains. An IP address matches itself.
 
 **Exact URL rule**:
 A rule for one normalized web address, including its path, query, and fragment. A scheme-less rule covers the corresponding HTTP and HTTPS addresses.
@@ -20,7 +20,7 @@ A rule for one normalized web address, including its path, query, and fragment. 
 A JavaScript regular expression matched against the complete serialized tab URL.
 
 **Rule membership**:
-The presence of a corresponding **Hostname rule** or **Exact URL rule** in the **Rule text**.
+The presence of a corresponding **Domain rule** or **Exact URL rule** in the **Rule text**.
 
 **Editor session**:
 One popup's continuous claim on the **Rule text** it is editing. It ends when the popup closes, when the **Rule text** changes underneath it, or when a **Conflicting draft** is created for it.
