@@ -22,11 +22,20 @@ A JavaScript regular expression matched against the complete serialized tab URL.
 **Rule membership**:
 The presence of a corresponding **Hostname rule** or **Exact URL rule** in the **Rule text**.
 
+**Editor session**:
+One popup's continuous claim on the **Rule text** it is editing. It ends when the popup closes, when the **Rule text** changes underneath it, or when a **Conflicting draft** is created for it.
+
+**Staged edit**:
+An edited **Rule text** written durably the moment it is typed but not yet active, so it survives the popup closing before the edit is applied.
+
 **Rule match**:
 A tab URL satisfies at least one configured rule.
 
 **Incognito Auto-Mute**:
 The preference for keeping all tabs muted across authorized private windows, including newly opened tabs. It defaults to On and applies independently of a **Rule match**.
+
+**Mute All Tabs**:
+The preference for keeping every accessible tab muted in every window, including private windows and tabs without a URL. It defaults to Off and outranks **Rule match** and **Incognito Auto-Mute** while On. It applies independently of a **Rule match**.
 
 **Effective mute state**:
 Whether the browser currently mutes a tab.
@@ -35,7 +44,7 @@ Whether the browser currently mutes a tab.
 The browser's attribution of the current mute to the user, Audio Muter, or another extension.
 
 **Displayed URL**:
-The tab address as shown in the popup, truncated to 500 characters. It is a display projection of the tab's address, not a stored or logged value.
+The tab address as shown in the popup, truncated to 50 characters with a trailing ellipsis when shortened. It is a display projection of the tab's address, not a stored or logged value.
 
 **Rule format help**:
 The dismissible modal that explains how to write **Rule text**, shown from an info icon beside the editor label.

@@ -2,7 +2,7 @@
 
 Audio Muter automatically mutes Chrome and Edge tabs that match your hostname, URL, or regular expression rules. The popup shows the active tab’s audio state, whether it matches any rule, and which hostname or URL rule its toggle will change.
 
-The toolbar and popup show a red speaker icon for a muted tab and a green speaker icon for an unmuted tab.
+The toolbar shows a red speaker icon for a muted tab and a green speaker icon for an unmuted tab. The popup states the same thing as an **On** or **Off** pill beside the hostname.
 
 ## Install
 
@@ -10,7 +10,13 @@ The toolbar and popup show a red speaker icon for a muted tab and a green speake
 2. Enable **Developer mode**, choose **Load unpacked**, and select the [extension](extension/) directory.
 3. Open Audio Muter from the toolbar. For private windows, open the extension’s details and turn on **Allow in Incognito** or **Allow in InPrivate**.
 
-Rules, drafts, and the Incognito Auto-Mute preference saved in a private window are shared with regular windows and persist after private windows close. [Chrome Incognito documentation](https://developer.chrome.com/docs/extensions/reference/manifest/incognito) · [Edge sideloading instructions](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading)
+Rules, drafts, and the mute preferences saved in a private window are shared with regular windows and persist after private windows close. [Chrome Incognito documentation](https://developer.chrome.com/docs/extensions/reference/manifest/incognito) · [Edge sideloading instructions](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading)
+
+## Mute All Tabs
+
+**Mute All Tabs** is Off by default. Open **Advanced** in the popup and switch it On to mute every accessible tab in every window, including private windows and tabs without a URL. It outranks rules and **Incognito Auto-Mute**, so while it is On a manual unmute is reversed and turning a rule off does not unmute a tab.
+
+Switching it Off restores rule-based behavior and keeps tabs muted by a matching rule or by **Incognito Auto-Mute**. Mutes you set yourself, or that another extension set, are never changed. The choice survives browser restarts and is shared by every popup.
 
 ## Incognito Auto-Mute
 
@@ -40,15 +46,21 @@ Patterns with unbounded repetition must start with a non-multiline start anchor 
 
 ## Autosave and audio
 
-The popup submits each edit as you type. **Saved** confirms a successful local write. Independent edits from different windows can merge. When edits overlap, the saved rules stay active and the popup offers the other version under **Conflicting drafts**. Copy portions into the active rules, replace the active text with the draft, or discard the draft.
+The popup durably stages each edit as you type, then applies the rules when the editor loses focus or the popup closes. While the editor is focused, **Changes will save when you leave** indicates that the staged text is not yet active. **Saving…** and **Saved** reflect the storage update. If the popup closes before the apply completes or the service worker restarts, the worker recovers and applies the durable staged edit. Independent edits from different windows can merge. When edits overlap, the saved rules stay active and the popup offers the other version under **Conflicting drafts**. Copy portions into the active rules, replace the active text with the draft, or discard the draft.
 
 For rule-based muting, Audio Muter releases its own mute when the last matching rule stops applying. A manual unmute takes effect immediately. Audio Muter can mute the tab again on the next navigation or rule change. Chromium supplies mute ownership separately from the update operation, so changes made at the exact same time are best effort. [Chromium Tabs API](https://developer.chrome.com/docs/extensions/reference/api/tabs)
 
-Chrome describes the **tabs** permission as “Read your browsing history.” Audio Muter uses it to read the current URLs of accessible tabs, including background tabs. **storage** keeps rule text, conflicting drafts, and the Incognito Auto-Mute preference in local extension storage. Audio Muter makes no network requests and keeps no browsing history or audio activity log. URLs entered in the editor or added with a toggle are saved as part of your rules. [Chrome permission descriptions](https://developer.chrome.com/docs/extensions/reference/permissions-list#tabs)
+Chrome describes the **tabs** permission as “Read your browsing history.” Audio Muter uses it to read the current URLs of accessible tabs, including background tabs. **storage** keeps rule text, conflicting drafts, and the mute preferences in local extension storage. Audio Muter makes no network requests and keeps no browsing history or audio activity log. URLs entered in the editor or added with a toggle are saved as part of your rules. [Chrome permission descriptions](https://developer.chrome.com/docs/extensions/reference/permissions-list#tabs)
 
 ## Development and verification
 
 Use Node.js 22 or newer. Run `npm test` for automated coverage, `npm run check` for manifest and syntax validation, or `npm run validate` for both. The extension has zero runtime and development dependencies and loads directly from extension/.
+
+`npm test` also includes an automated browser API call budget. Rule matching costs microseconds, so `tests/api-call-budget.test.js` guards the expensive layer instead: it counts the `tabs` and `action` calls the reconcile and icon paths spend per tab, and fails when a change adds a call to a hot path. See [ADR 0008](docs/adr/0008-measure-browser-api-call-budget.md).
+
+`npm run crx` packages `extension/` into a signed CRX3 archive at `dist/audio-muter-<version>.crx` and refreshes the `extension.crx` at the repository root. It runs `npm run check` first and signs with `extension.pem`, generating that key on first use and printing the extension ID it implies. The key is gitignored: keep it, because a new key means a new extension ID and a reinstall. Set `SOURCE_DATE_EPOCH` to make the archive byte-identical between runs. See [ADR 0009](docs/adr/0009-package-crx-with-node.md).
+
+`npm run verify:crx` checks a packaged archive without trusting the packager: it verifies the signature, byte-compares every packaged entry against `extension/`, re-packs the same sources with an installed Chromium browser and asserts the header and signature bytes match, then loads the packaged payload and probes the live service worker over the DevTools protocol. It needs Chrome or Edge, prefers Chrome and falls back to Edge, and is deliberately outside `npm run validate`. Pass `--browser <path>` to override the search. The preference and the label are covered by `tests/verify-crx.test.js`; the Edge fallback is what runs end to end on a machine without Chrome. See [ADR 0009](docs/adr/0009-package-crx-with-node.md).
 
 `npm run test:performance` is an opt-in benchmark of the rule engine in Node. It times parsing and matching for 100, 1,000, and 5,000 rules, covering an early match, a late regex match, and no match, and fails if normalized per-rule matching cost grows more than 4× between the smallest and largest rule set. Parsing timings are printed for information only. Because it measures timing ratios rather than fixed latency, run it on a quiet machine and outside CI; `npm run validate` does not include it. It covers the pure rule engine, not end-to-end browser latency.
 
@@ -58,4 +70,6 @@ In each browser, add a rule with a working HTTP or HTTPS tab open across two win
 
 With Incognito Auto-Mute On, open two private windows and an additional tab. Check that all three tabs are muted and that a manual unmute is reversed. Switch Off, check that a matching rule or an independently set mute still applies, then restart and check that the popup still shows Off.
 
-If a tab stays muted, check **Incognito Auto-Mute**, the **Rule match** indicator, and the browser’s mute control. Rules apply to HTTP and HTTPS addresses. If saving fails, keep the popup open and retry after checking available storage.
+Switch Mute All Tabs On with a tab open in each of two windows and a third tab that matches no rule. Check that every tab is muted, that a manual unmute is reversed in a regular window, and that turning a rule off leaves the tab muted. Switch Off and check that only tabs with a matching rule or with Incognito Auto-Mute still apply stay muted.
+
+If a tab stays muted, check **Mute All Tabs**, **Incognito Auto-Mute**, the popup’s overlap message, and the browser’s mute control. Rules apply to HTTP and HTTPS addresses. If saving fails, keep the popup open and retry after checking available storage.

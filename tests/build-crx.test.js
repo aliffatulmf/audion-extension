@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative, resolve, sep } from "node:path";
+import { buildCrx, extensionId, parseCrx, readZipEntries, verifyCrx } from "../scripts/build-crx.js";
+
+const root = resolve(import.meta.dirname, "..");
+const extension = resolve(root, "extension");
+
+async function withWorkspace(run) {
+  const directory = await mkdtemp(join(tmpdir(), "audio-muter-crx-"));
+  try {
+    return await run(directory);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+async function sourceFiles() {
+  const entries = await readdir(extension, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(extension, resolve(entry.parentPath, entry.name)).split(sep).join("/"))
+    .sort();
+}
+
+describe("crx packaging", () => {
+  it("signs an archive matching the extension", async () => {
+    await withWorkspace(async (directory) => {
+      const summary = await buildCrx({
+        keyPath: join(directory, "key.pem"),
+        outDir: join(directory, "dist"),
+        copyTo: null,
+        verify: false,
+      });
+
+      const archive = await readFile(summary.output);
+      const { payload } = parseCrx(archive);
+      const names = readZipEntries(payload)
+        .map((entry) => entry.name)
+        .sort();
+
+      assert.deepEqual(names, await sourceFiles());
+      assert.equal(summary.id, verifyCrx(archive));
+      assert.equal(summary.id, extensionId(parseCrx(archive).publicKey));
+      assert.match(summary.id, /^[a-p]{32}$/u);
+    });
+  });
+
+  it("keeps the signing identity across builds", async () => {
+    await withWorkspace(async (directory) => {
+      const options = {
+        keyPath: join(directory, "key.pem"),
+        outDir: join(directory, "dist"),
+        copyTo: null,
+        verify: false,
+      };
+      const first = await buildCrx(options);
+      const second = await buildCrx({ ...options, outDir: join(directory, "again") });
+      assert.equal(first.id, second.id);
+      assert.equal(first.createdKey, options.keyPath);
+      assert.equal(second.createdKey, undefined);
+    });
+  });
+
+  it("packs the manifest verbatim", async () => {
+    await withWorkspace(async (directory) => {
+      const summary = await buildCrx({
+        keyPath: join(directory, "key.pem"),
+        outDir: join(directory, "dist"),
+        copyTo: null,
+        verify: false,
+      });
+      const entries = readZipEntries(parseCrx(await readFile(summary.output)).payload);
+      const packed = entries.find((entry) => entry.name === "manifest.json");
+      assert.deepEqual(
+        JSON.parse(packed.data.toString("utf8")),
+        JSON.parse(await readFile(join(extension, "manifest.json"), "utf8"))
+      );
+    });
+  });
+
+  it("packs identically with a pinned timestamp", async () => {
+    await withWorkspace(async (directory) => {
+      process.env.SOURCE_DATE_EPOCH = "1700000000";
+      try {
+        const options = {
+          keyPath: join(directory, "key.pem"),
+          outDir: join(directory, "dist"),
+          copyTo: null,
+          verify: false,
+        };
+        const first = await buildCrx(options);
+        const second = await buildCrx({ ...options, outDir: join(directory, "again") });
+        assert.deepEqual(await readFile(first.output), await readFile(second.output));
+      } finally {
+        delete process.env.SOURCE_DATE_EPOCH;
+      }
+    });
+  });
+
+  it("rejects a tampered archive", async () => {
+    await withWorkspace(async (directory) => {
+      const summary = await buildCrx({
+        keyPath: join(directory, "key.pem"),
+        outDir: join(directory, "dist"),
+        copyTo: null,
+        verify: false,
+      });
+      const archive = await readFile(summary.output);
+      const tampered = Buffer.concat([archive, Buffer.from([0])]);
+      assert.throws(() => verifyCrx(tampered), /signature/u);
+      assert.equal(verifyCrx(archive), summary.id);
+    });
+  });
+});

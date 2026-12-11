@@ -42,36 +42,31 @@ export function compileRules(text) {
     };
   }
 
-  function setMembership(kind, url, enabled) {
-    const target = kind === "hostname" ? parseHostname(url.hostname) : url.href;
-    if (!target) return text;
-    const matchingLines = new Set(
-      lines
-        .filter(
-          (rule) =>
-            rule.kind === kind &&
-            (kind === "hostname"
-              ? rule.hostname === target
-              : rule.urls.includes(target))
-        )
-        .map(({ index }) => index)
-    );
+  return { issues, issueCount, matches, membership };
+}
 
-    if (enabled && matchingLines.size === 0) {
-      const separator = text.match(/\r\n|\n|\r/u)?.[0] ?? "\n";
-      return text + (text && !/[\r\n]$/.test(text) ? separator : "") + target;
-    }
-    if (enabled || matchingLines.size === 0) return text;
+export function setRuleMembership(text, kind, url, enabled) {
+  const target = kind === "hostname" ? parseHostname(url.hostname) : url.href;
+  if (!target) return text;
+  const matchingLines = new Set(
+    parseRules(text)
+      .lines.filter(
+        (rule) =>
+          rule.kind === kind && (kind === "hostname" ? rule.hostname === target : rule.urls.includes(target))
+      )
+      .map(({ index }) => index)
+  );
 
-    // Keep untouched lines and their original separators exactly as authored.
-    const segments = text.split(/(\r\n|\n|\r)/u);
-    let result = "";
-    for (let index = 0; index < segments.length; index += 2) {
-      if (!matchingLines.has(index / 2))
-        result += segments[index] + (segments[index + 1] ?? "");
-    }
-    return result;
+  if (enabled && matchingLines.size === 0) {
+    const separator = text.match(/\r\n|\n|\r/u)?.[0] ?? "\n";
+    return text + (text && !/[\r\n]$/u.test(text) ? separator : "") + target;
   }
+  if (enabled || matchingLines.size === 0) return text;
 
-  return { text, issues, issueCount, matches, membership, setMembership };
+  const segments = text.split(/(\r\n|\n|\r)/u);
+  let result = "";
+  for (let index = 0; index < segments.length; index += 2) {
+    if (!matchingLines.has(index / 2)) result += segments[index] + (segments[index + 1] ?? "");
+  }
+  return result;
 }

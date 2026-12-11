@@ -2,12 +2,8 @@ export const MAX_REGEX_URL_LENGTH = 4096;
 export const MAX_REGEX_RULES = 32;
 export const MAX_REGEX_PATTERN_LENGTH = 256;
 
-// Limit independent backtracking choices and reject repeated groups with
-// internal choices. Native RegExp still handles syntax, flags, and matching.
 export function regexSafetyIssue(pattern, flags) {
-  const groups = [
-    { choices: 1, unbounded: 0, alternative: false, variable: false },
-  ];
+  const groups = [{ choices: 1, unbounded: 0, alternative: false, variable: false }];
   const sticky = flags.includes("y");
   const unicodeSets = flags.includes("v");
   const unicode = unicodeSets || flags.includes("u");
@@ -24,17 +20,10 @@ export function regexSafetyIssue(pattern, flags) {
       if (!sets && (/[1-9]/.test(next) || next === "k")) {
         return "Backreferences are unavailable because their execution cost is unpredictable.";
       }
-      if (
-        unicodeSets &&
-        (next === "p" || next === "P" || (sets && next === "q"))
-      ) {
+      if (unicodeSets && (next === "p" || next === "P" || (sets && next === "q"))) {
         return "Unicode sets containing string alternatives are outside the regex safety limits.";
       }
-      if (
-        unicode &&
-        (next === "p" || next === "P" || next === "u") &&
-        pattern[index + 1] === "{"
-      ) {
+      if (unicode && (next === "p" || next === "P" || next === "u") && pattern[index + 1] === "{") {
         const close = pattern.indexOf("}", index + 2);
         if (close !== -1) index = close;
       }
@@ -53,9 +42,7 @@ export function regexSafetyIssue(pattern, flags) {
     }
 
     if (char === "(") {
-      const prefix = pattern
-        .slice(index + 1)
-        .match(/^\?(?::|[=!]|<[=!]|<[A-Za-z_$][^>]*>|[ims]*-?[ims]+:)/);
+      const prefix = pattern.slice(index + 1).match(/^\?(?::|[=!]|<[=!]|<[A-Za-z_$][^>]*>|[ims]*-?[ims]+:)/);
       if (prefix) index += prefix[0].length;
       else if (pattern[index + 1] === "?") {
         return "This regex group syntax is outside the supported safety limits.";
@@ -80,16 +67,14 @@ export function regexSafetyIssue(pattern, flags) {
       continue;
     }
     if (char === "|") {
-      if (groups.length === 1 && !sticky && pattern[index + 1] !== "^")
-        anchored = false;
+      if (groups.length === 1 && !sticky && pattern[index + 1] !== "^") anchored = false;
       current.choices += 1;
       current.alternative = true;
       atom = null;
       continue;
     }
 
-    const range =
-      char === "{" ? pattern.slice(index).match(/^\{(\d+)(?:,(\d*))?\}/) : null;
+    const range = char === "{" ? pattern.slice(index).match(/^\{(\d+)(?:,(\d*))?\}/) : null;
     if (!range && char !== "?" && char !== "*" && char !== "+") {
       atom = null;
       continue;

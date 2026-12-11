@@ -1,0 +1,34 @@
+# Package the extension with a dependency-free Node script
+
+Status: Accepted.
+
+## Context
+
+The extension loads unpacked from `extension/`, which is enough for development. Handing someone a `.crx` needs a signed CRX3 archive, and the signing key decides the extension ID: a different key produces a different ID, which the browser treats as a different extension and which breaks an existing install's stored rules.
+
+The repository already contained a signed `extension.crx` and its `extension.pem`, but nothing produced them. Regenerating by hand meant either installing a packaging dependency, or using a browser's `--pack-extension` flag, which ties packaging to a browser being installed on the machine and to a manual step that cannot run in `npm run validate`.
+
+The project avoids new dependencies without a concrete requirement and keeps `validate` dependency-free.
+
+## Decision
+
+`scripts/build-crx.js` builds the archive with `node:crypto` and `node:zlib` only, and `npm run crx` runs it.
+
+The script writes the zip itself: deflate-raw at level 9, storing entries whose deflate output is not smaller, the UTF-8 name flag, and `manifest.json` sorted first. It then emits the CRX3 prefix, the `CrxFileHeader` proof (public key and RSA-SHA256 signature), and the `SignedHeaderData` holding the 16-byte ID, and signs `"CRX3 SignedData\0"` + `u32le(len(SignedHeaderData))` + `SignedHeaderData` + payload.
+
+- **Key.** `extension.pem` is the signing identity and is gitignored along with `*.crx` and `dist/`. When it is missing the script generates an RSA-2048 key, writes it with `0o600`, and prints the new ID, because a silently reused or silently replaced identity is worse than a loud one.
+- **Output.** The archive is written to `dist/audio-muter-<version>.crx` and copied over the root `extension.crx`, so the version is in the filename while the long-standing path keeps working.
+- **Gate.** The build runs `scripts/validate.js` first and refuses to package a manifest that fails it. `--no-verify` exists for tests.
+- **Self-check.** Before writing anything, the build re-parses its own output, verifies the signature against the public key it just embedded, and compares the entry count with the file list on disk.
+- **Reproducibility.** DOS timestamps come from the newest source mtime, so two default builds differ byte-wise. Setting `SOURCE_DATE_EPOCH` pins them and makes the output identical.
+
+## Consequences
+
+- `npm run crx` needs only Node 22 or newer; no dependency is added and no browser has to be installed.
+- The ID `ofjipoibigoeiecfgmkjbobelajehfpp` stays stable as long as `extension.pem` survives. Losing that file means a new ID and a reinstall, so it is ignored by git rather than untracked by accident, and the build prints the path whenever it creates one.
+- `tests/build-crx.test.js` guards the format rather than restating the implementation: it checks the ID and entry list against `extension/`, that a second build keeps the same identity, that the packaged `manifest.json` is byte-identical to the source, that a pinned `SOURCE_DATE_EPOCH` yields identical bytes, and that a tampered payload fails verification.
+- The hand-rolled zip is deliberately minimal: no zip64, no data descriptors, and no extended timestamp field. Cross-checking against Edge's own `--pack-extension` produced the same ID and the same payload contents, differing only in that Chromium adds directory entries and its own compression choices. The extension has 31 files and no entry near 4 GB, so zip64 stays out.
+- That cross-check is now `npm run verify:crx`. It is a script rather than a test because it needs a Chromium browser and a live service worker, so it cannot run in `npm run validate`. It verifies the signature, byte-compares every packaged entry against `extension/`, re-packs the same sources with the browser's own packer and asserts the header and signature bytes match, then loads the packaged payload and probes the service worker over the DevTools protocol. The signature comparison is the decisive one: RSA-SHA256 is deterministic, so re-signing the browser's payload and matching its signature byte-for-byte proves the signed message layout is exactly Chromium's. Keeping it in the repository stops the next packaging change from rediscovering this evidence from scratch.
+- The verifier prefers Chrome and falls back to Edge, because a machine may have only one of them. `BROWSER_CANDIDATES` lists both installations of each browser and is ordered rather than filtered so the fallback survives. `--browser <path>` overrides the search, and a missing path there is an error rather than a silent skip. `tests/verify-crx.test.js` asserts the order, the override, and the browser label without needing either browser installed.
+- The Edge path is the one exercised end to end so far, because this repository's development machine has no Chrome. The Chrome branch is covered by the ordering test, not by a live pack-and-probe run.
+- Chromium still installs `.crx` files only from the Web Store or an enterprise policy on most platforms, so the artifact is for distribution and archival rather than local testing. Local testing stays on **Load unpacked** against `extension/`.

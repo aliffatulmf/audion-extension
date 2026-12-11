@@ -4,9 +4,7 @@ import { setImmediate } from "node:timers/promises";
 import { createTabAudioIcon } from "../extension/background/tab-audio-icon.js";
 import { RULE_STORAGE_KEY } from "../extension/storage/rule-storage.js";
 
-const iconUrl = (status) =>
-  new URL("../extension/assets/icons/" + status + "-16.png", import.meta.url)
-    .href;
+const iconUrl = (status) => new URL("../extension/assets/icons/" + status + "-16.png", import.meta.url).href;
 
 function event() {
   const listeners = new Set();
@@ -17,16 +15,16 @@ function event() {
   };
 }
 
-async function waitFor(predicate) {
+async function waitFor(predicate, message = "The expected service worker effect did not happen") {
   for (let i = 0; i < 30; i += 1) {
     if (predicate()) return;
     await setImmediate();
   }
-  assert(predicate(), "The expected service worker effect did not happen");
+  assert(predicate(), message);
 }
 
-describe("service worker dispatches popup saves, reconciles tabs and restores rules after restarting", () => {
-  it("should dispatch popup saves, reconcile tabs and restore rules after restarting", async () => {
+describe("popup saves", () => {
+  it("dispatches saves, restores rules", async () => {
     const id = "audio-muter-test";
     const popupUrl = "chrome-extension://" + id + "/popup/popup.html";
     const normal = {
@@ -97,10 +95,7 @@ describe("service worker dispatches popup saves, reconciles tabs and restores ru
             await pause;
           }
           disk = structuredClone(value);
-          storage.onChanged.fire(
-            { [RULE_STORAGE_KEY]: { newValue: disk[RULE_STORAGE_KEY] } },
-            "local"
-          );
+          storage.onChanged.fire({ [RULE_STORAGE_KEY]: { newValue: disk[RULE_STORAGE_KEY] } }, "local");
         },
       },
     };
@@ -114,27 +109,21 @@ describe("service worker dispatches popup saves, reconciles tabs and restores ru
 
     function popup(message) {
       return new Promise((resolve) => {
-        assert.deepEqual(
-          runtime.onMessage.fire(message, { id, url: popupUrl }, resolve),
-          [true]
-        );
+        assert.deepEqual(runtime.onMessage.fire(message, { id, url: popupUrl }, resolve), [true]);
       });
     }
 
     await import("../extension/background/service-worker.js?instance=1");
     assert.deepEqual(
-      runtime.onMessage.fire(
-        { type: "edit" },
-        { id, url: "https://unrelated.test/" },
-        () => {
-          assert.fail("A different page received an extension response");
-        }
-      ),
+      runtime.onMessage.fire({ type: "inspect" }, { id, url: "https://unrelated.test/" }, () => {
+        assert.fail("A different page received an extension response");
+      }),
       [false]
     );
     const initial = (await popup({ type: "inspect", tabId: 1 })).data;
     assert(initial.privateAccess);
     assert.equal(initial.state.incognitoAutoMute, true);
+    assert.equal(initial.state.muteAll, false);
     runtime.onStartup.fire();
     await waitFor(() => privateTab.mutedInfo.muted);
     assert.equal(normal.mutedInfo.muted, false);
@@ -158,22 +147,16 @@ describe("service worker dispatches popup saves, reconciles tabs and restores ru
       records.set(tab.id, tab);
       tabs.onCreated.fire(tab);
     }
-    await waitFor(
-      () => newPrivateTab.mutedInfo.muted && newWindowTab.mutedInfo.muted
-    );
+    await waitFor(() => newPrivateTab.mutedInfo.muted && newWindowTab.mutedInfo.muted);
     newPrivateTab.mutedInfo = { muted: false, reason: "user" };
-    tabs.onUpdated.fire(
-      4,
-      { mutedInfo: newPrivateTab.mutedInfo },
-      newPrivateTab
-    );
+    tabs.onUpdated.fire(4, { mutedInfo: newPrivateTab.mutedInfo }, newPrivateTab);
     await waitFor(() => newPrivateTab.mutedInfo.muted);
 
     const write = Promise.withResolvers();
     pauseWrite = write.promise;
     const editorId = randomUUID();
     const makeEdit = (sequence, base, text) => ({
-      type: "edit",
+      type: "stage-edit",
       editorId,
       sequence,
       base,
@@ -183,6 +166,7 @@ describe("service worker dispatches popup saves, reconciles tabs and restores ru
     void popup(makeEdit(1, "", "quiet"));
     void popup(makeEdit(2, "quiet", "quiet.test"));
     void popup(makeEdit(3, "quiet.test", "quiet.test\n# keep"));
+    void popup({ type: "apply-staged-edit", editorId });
     assert.equal(disk[RULE_STORAGE_KEY], undefined);
     write.resolve();
     await waitFor(
@@ -191,9 +175,7 @@ describe("service worker dispatches popup saves, reconciles tabs and restores ru
         normal.mutedInfo.muted &&
         privateTab.mutedInfo.muted
     );
-    await waitFor(() =>
-      [1, 2].every((tabId) => icons.get(tabId) === iconUrl("muted"))
-    );
+    await waitFor(() => [1, 2].every((tabId) => icons.get(tabId) === iconUrl("muted")));
 
     const inspected = (await popup({ type: "inspect", tabId: 1 })).data;
     assert.equal(inspected.tab.page, normal.url);
@@ -203,38 +185,37 @@ describe("service worker dispatches popup saves, reconciles tabs and restores ru
     assert.equal(inspected.tab.url, false);
     assert.equal(inspected.tab.muted, true);
 
-    assert.equal(
-      queryCount,
-      5,
-      "New tabs and manual unmute reconcile individually"
-    );
+    assert.equal(queryCount, 3, "New tabs reconcile individually and staged keystrokes apply once");
     normal.mutedInfo = { muted: false, reason: "user" };
     tabs.onUpdated.fire(1, { mutedInfo: normal.mutedInfo }, normal);
-    const setAutoMute = (enabled) =>
-      popup({ type: "set-incognito-auto-mute", enabled });
-    assert.equal(
-      (await setAutoMute(false)).data.state.incognitoAutoMute,
-      false
-    );
-    await waitFor(
-      () => !newPrivateTab.mutedInfo.muted && !newWindowTab.mutedInfo.muted
-    );
+    const setAutoMute = (enabled) => popup({ type: "set-incognito-auto-mute", enabled });
+    assert.equal((await setAutoMute(false)).data.state.incognitoAutoMute, false);
+    await waitFor(() => !newPrivateTab.mutedInfo.muted && !newWindowTab.mutedInfo.muted);
     assert(privateTab.mutedInfo.muted, "A matching rule still applies");
-    assert.equal(
-      normal.mutedInfo.muted,
-      false,
-      "Preference changes only reconcile private tabs"
-    );
+    assert.equal(normal.mutedInfo.muted, false, "Preference changes only reconcile private tabs");
     assert.equal((await setAutoMute(true)).data.state.incognitoAutoMute, true);
+    await waitFor(() => newPrivateTab.mutedInfo.muted && newWindowTab.mutedInfo.muted);
+    assert.equal((await setAutoMute(false)).data.state.incognitoAutoMute, false);
+    await waitFor(() => !newPrivateTab.mutedInfo.muted && !newWindowTab.mutedInfo.muted);
+
+    const setMuteAll = (enabled) => popup({ type: "set-mute-all", enabled });
+    assert.equal((await setMuteAll("yes")).ok, false, "A non-boolean preference is rejected");
+    assert.equal((await setMuteAll(true)).data.state.muteAll, true);
+    await waitFor(() => [1, 2, 4, 5].every((tabId) => records.get(tabId).mutedInfo.muted));
+    normal.mutedInfo = { muted: false, reason: "user" };
+    tabs.onUpdated.fire(1, { mutedInfo: normal.mutedInfo }, normal);
     await waitFor(
-      () => newPrivateTab.mutedInfo.muted && newWindowTab.mutedInfo.muted
+      () => normal.mutedInfo.muted,
+      "Mute All Tabs re-mutes a manual unmute outside private windows"
     );
-    assert.equal(
-      (await setAutoMute(false)).data.state.incognitoAutoMute,
-      false
-    );
+    assert.equal((await setMuteAll(false)).data.state.muteAll, false);
     await waitFor(
-      () => !newPrivateTab.mutedInfo.muted && !newWindowTab.mutedInfo.muted
+      () =>
+        !newPrivateTab.mutedInfo.muted &&
+        !newWindowTab.mutedInfo.muted &&
+        privateTab.mutedInfo.muted &&
+        normal.mutedInfo.muted,
+      "Turning Mute All Tabs off restores rule-based behavior"
     );
 
     for (const event of [
@@ -250,10 +231,9 @@ describe("service worker dispatches popup saves, reconciles tabs and restores ru
     ])
       event.clear();
     await import("../extension/background/service-worker.js?instance=2");
-    assert.equal(
-      (await popup({ type: "inspect", tabId: 2 })).data.state.incognitoAutoMute,
-      false
-    );
+    const restarted = (await popup({ type: "inspect", tabId: 2 })).data.state;
+    assert.equal(restarted.incognitoAutoMute, false);
+    assert.equal(restarted.muteAll, false);
 
     normal.mutedInfo = { muted: true, reason: "extension", extensionId: id };
     const queriesBeforeNavigation = queryCount;
@@ -263,11 +243,7 @@ describe("service worker dispatches popup saves, reconciles tabs and restores ru
     normal.url = "https://quiet.test/new";
     tabs.onUpdated.fire(1, { url: normal.url });
     await waitFor(() => normal.mutedInfo.muted);
-    assert.equal(
-      queryCount,
-      queriesBeforeNavigation,
-      "Individual navigation should never query all tabs"
-    );
+    assert.equal(queryCount, queriesBeforeNavigation, "Individual navigation should never query all tabs");
 
     const removed = await popup({
       type: "set-membership",
@@ -286,11 +262,7 @@ describe("service worker dispatches popup saves, reconciles tabs and restores ru
 
     normal.mutedInfo = { muted: true, reason: "user" };
     tabs.onUpdated.fire(1, { mutedInfo: normal.mutedInfo });
-    await waitFor(
-      () =>
-        titles.get(1) === "Audio Muter — Muted" &&
-        icons.get(2) === iconUrl("unmuted")
-    );
+    await waitFor(() => titles.get(1) === "Audio Muter — Muted" && icons.get(2) === iconUrl("unmuted"));
     assert.equal(icons.get(1), iconUrl("muted"));
 
     const newTab = { id: 3, active: true };
@@ -309,8 +281,8 @@ describe("service worker dispatches popup saves, reconciles tabs and restores ru
   });
 });
 
-describe("a delayed toolbar write cannot overwrite a newer mute state", () => {
-  it("should prevent a delayed toolbar write from overwriting a newer mute state", async () => {
+describe("delayed toolbar write", () => {
+  it("cannot overwrite a newer mute state", async () => {
     const firstWrite = Promise.withResolvers();
     const release = Promise.withResolvers();
     const paths = [];

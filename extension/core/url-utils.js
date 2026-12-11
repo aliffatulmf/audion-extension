@@ -1,4 +1,3 @@
-/** Return a parsed URL only for the schemes Audio Muter supports. */
 export function parseWebUrl(value) {
   if (typeof value !== "string") return null;
   try {
@@ -9,12 +8,20 @@ export function parseWebUrl(value) {
   }
 }
 
+export const DISPLAY_URL_MAX_LENGTH = 50;
+
+export function truncateUrlForDisplay(value, max = DISPLAY_URL_MAX_LENGTH) {
+  if (value.length <= max) return value;
+  let cut = value.slice(0, max - 1);
+  if (/[\uD800-\uDBFF]$/u.test(cut)) cut = cut.slice(0, -1);
+  return `${cut}…`;
+}
+
 export function hostnameKey(hostname) {
   return hostname.toLowerCase().replace(/\.$/, "");
 }
 
 export function isIpHostname(hostname) {
-  // Native URL parsing canonicalizes IPv4 to dotted decimal and brackets IPv6.
   return hostname.startsWith("[") || /^\d+\.\d+\.\d+\.\d+$/.test(hostname);
 }
 
@@ -25,9 +32,7 @@ export function parseHostname(value) {
 
   const hostname = hostnameKey(url.hostname);
   if (isIpHostname(hostname)) return hostname;
-  return hostname
-    .split(".")
-    .every((label) => /^[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?$/.test(label))
+  return hostname.split(".").every((label) => /^[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?$/.test(label))
     ? hostname
     : null;
 }

@@ -1,13 +1,18 @@
 import { editTextareaText } from "../storage/rule-edits.js";
 import { RULE_STORAGE_KEY } from "../storage/rule-storage.js";
+import { truncateUrlForDisplay } from "../core/url-utils.js";
+import { ERROR_MESSAGES as E } from "../core/error-messages.js";
+import { createAutosave } from "./autosave.js";
 
 const $ = (id) => document.getElementById(id);
 const rules = $("rules");
 const hostnameButton = $("toggle-hostname");
 const urlButton = $("toggle-url");
 const incognitoToggle = $("toggle-incognito-auto-mute");
-const incognitoError = $("incognito-auto-mute-error");
+const muteAllToggle = $("toggle-mute-all");
 const retryButton = $("retry");
+const applyDraftButton = $("apply-draft");
+const discardDraftButton = $("discard-draft");
 const draftPanel = $("draft-panel");
 const draftChoice = $("draft-choice");
 const draftText = $("draft-text");
@@ -17,78 +22,77 @@ const infoButton = $("info-button");
 const infoModal = $("info-modal");
 const closeModal = $("close-modal");
 
-let session = createEditorSession();
 let state;
 let workerId;
 let tabId;
 let currentTab;
 let currentTabRevision;
 let shownText = "";
-let keepLocal = false;
-let busy = false;
 let refreshSequence = 0;
 let tabSequence = 0;
 let removedRuleNotice = false;
-
-function createEditorSession(text = "") {
-  return {
-    id: crypto.randomUUID(),
-    sequence: 0,
-    acknowledgedSequence: 0,
-    acknowledgedText: text,
-  };
-}
+let editorFocused = false;
+let closing = false;
 
 async function request(message) {
   const response = await chrome.runtime.sendMessage(message);
-  if (!response?.ok)
-    throw new Error(
-      response?.error ?? "Audio Muter did not respond. Try again."
-    );
+  if (!response?.ok) throw new Error(response?.error ?? "Audio Muter did not respond. Try again.");
   return response.data;
 }
 
-function status(text, error = false, retry = false) {
+function status(text, { error = false, retry = false } = {}) {
   saveStatus.textContent = text;
   saveStatus.dataset.error = String(error);
   retryButton.hidden = !retry;
 }
 
+const autosave = createAutosave({
+  send: request,
+  onStatus: status,
+  isDeferred: () => editorFocused && !closing,
+  onRender: () => renderActions(),
+  onSettled: () => void refresh(),
+  onApplied(next, { conflict, editorId }) {
+    acceptState(next);
+    if (conflict) renderDraft(editorId);
+  },
+});
+
 function renderActions() {
   const { supported, hostname, url, canToggleHostname } = currentTab ?? {};
+  const writing = autosave.active > 0;
   const unavailable =
-    !supported || busy || keepLocal || currentTabRevision !== state?.revision;
-  hostnameButton.textContent = hostname ? "Unmute hostname" : "Mute hostname";
+    !supported || writing || autosave.localTextWins || currentTabRevision !== state?.revision;
+  hostnameButton.textContent = hostname ? "Unmute Hostname" : "Mute Hostname";
   urlButton.textContent = url ? "Unmute URL" : "Mute URL";
   hostnameButton.disabled = unavailable || !canToggleHostname;
   urlButton.disabled = unavailable;
-  $("apply-draft").disabled = busy || keepLocal;
-  $("discard-draft").disabled = busy || keepLocal;
+  applyDraftButton.disabled = writing || autosave.localTextWins;
+  discardDraftButton.disabled = writing || autosave.localTextWins;
+  for (const { toggle } of preferenceToggles) toggle.disabled = !state || writing;
 }
 
 function renderDraft(preferredId = draftChoice.value) {
   const drafts = state?.drafts ?? [];
   draftPanel.hidden = drafts.length === 0;
-  draftChoice.replaceChildren(
-    ...drafts.map(({ id }, index) => new Option("Draft " + (index + 1), id))
-  );
-  if (drafts.some(({ id }) => id === preferredId))
-    draftChoice.value = preferredId;
-  draftText.value =
-    drafts.find(({ id }) => id === draftChoice.value)?.text ?? "";
+  draftChoice.replaceChildren(...drafts.map(({ id }, index) => new Option("Draft " + (index + 1), id)));
+  if (drafts.some(({ id }) => id === preferredId)) draftChoice.value = preferredId;
+  draftText.value = drafts.find(({ id }) => id === draftChoice.value)?.text ?? "";
 }
 
 function acceptState(next) {
   if (!state || next.revision > state.revision) {
     state = next;
-    incognitoToggle.disabled = false;
     incognitoToggle.checked = state.incognitoAutoMute;
+    muteAllToggle.checked = state.muteAll;
     renderDraft();
+    renderActions();
   }
-  if (!keepLocal && shownText !== state.text) {
+  if (!autosave.localTextWins && shownText !== state.text) {
     shownText = state.text;
     rules.value = shownText;
-    session.acknowledgedText = shownText;
+    autosave.adopt(shownText);
+    status("");
   }
 }
 
@@ -99,22 +103,19 @@ function renderInspection(data) {
   if (data.state.revision < state.revision) return;
 
   $("private-access").hidden = data.privateAccess !== false;
-  if (data.privateAccess === false)
-    incognitoToggle.setAttribute("aria-describedby", "private-access");
+  if (data.privateAccess === false) incognitoToggle.setAttribute("aria-describedby", "private-access");
   else incognitoToggle.removeAttribute("aria-describedby");
 
   const tab = data.tab;
   currentTab = tab;
   currentTabRevision = data.state.revision;
   const hostname = $("hostname");
-  hostname.textContent =
-    tab.hostnameLabel ??
-    (tab.id === undefined ? "No active tab" : "Unsupported URL");
+  hostname.textContent = tab.hostnameLabel ?? (tab.id === undefined ? "No active tab" : "Unsupported URL");
   hostname.title = tab.hostnameLabel ?? "";
   const address = $("tab-address");
   const preview = $("url");
   const page = tab.page ?? "";
-  const trimmedPage = page.length > 500 ? page.substring(0, 500) : page;
+  const trimmedPage = truncateUrlForDisplay(page);
   if (preview.textContent !== trimmedPage) {
     address.open = false;
     preview.textContent = trimmedPage;
@@ -125,20 +126,13 @@ function renderInspection(data) {
   const mute = $("mute-state");
   mute.hidden = typeof tab.muted !== "boolean";
   if (!mute.hidden) {
-    $("mute-icon").src = tab.muted
-      ? "../assets/icons/muted.svg"
-      : "../assets/icons/unmuted.svg";
-    $("mute-label").textContent = tab.muted ? "Muted" : "Unmuted";
-    mute.dataset.tone = tab.muted ? "muted" : "unmuted";
+    const muted = tab.muted;
+    $("mute-label").textContent = muted ? "On" : "Off";
+    mute.setAttribute("aria-label", muted ? "Muted" : "Unmuted");
+    mute.dataset.tone = muted ? "muted" : "unmuted";
   }
-  const match = $("match-state");
-  match.hidden = !tab.supported;
-  match.textContent = tab.matches ? "Rule match" : "No match";
-  match.dataset.active = String(tab.matches);
-
   let tabMessage = data.warning;
-  if (removedRuleNotice && tab.matches)
-    tabMessage = "Another rule still matches.";
+  if (removedRuleNotice && tab.matches) tabMessage = "Another rule still matches.";
   else if (removedRuleNotice && tab.incognito && state.incognitoAutoMute)
     tabMessage = "Incognito Auto-Mute keeps this tab muted.";
   notice.textContent = tabMessage;
@@ -148,17 +142,10 @@ function renderInspection(data) {
   $("rule-issues").hidden = !hasIssues;
   $("rule-issues-label").textContent =
     data.issueCount > data.issues.length
-      ? "Showing " +
-        data.issues.length +
-        " of " +
-        data.issueCount +
-        " skipped lines"
+      ? "Showing " + data.issues.length + " of " + data.issueCount + " skipped lines"
       : "Invalid rules skipped";
   rules.setAttribute("aria-invalid", String(hasIssues));
-  rules.setAttribute(
-    "aria-describedby",
-    hasIssues ? "rule-help rule-issues-label issue-list" : "rule-help"
-  );
+  rules.setAttribute("aria-describedby", hasIssues ? "rule-help rule-issues-label issue-list" : "rule-help");
   $("issue-list").replaceChildren(
     ...data.issues.map(({ line, message }) => {
       const item = document.createElement("li");
@@ -166,7 +153,7 @@ function renderInspection(data) {
       return item;
     })
   );
-  rules.disabled = busy;
+  rules.disabled = autosave.applying;
   renderActions();
 }
 
@@ -178,84 +165,45 @@ async function refresh() {
     renderInspection(data);
   } catch {
     if (sequence !== refreshSequence) return;
-    if (!state)
-      status("Could not load rules. Reopen the popup to try again.", true);
+    if (!state) status(E.rulesLoadFailed, { error: true });
     else {
-      notice.textContent = "Could not refresh the popup.";
+      notice.textContent = E.refreshFailed;
       notice.hidden = false;
     }
   }
 }
 
-async function saveEdit() {
-  const editor = session;
-  const sequence = ++editor.sequence;
+function saveEdit() {
   const base = shownText;
   const text = editTextareaText(base, rules.value);
   shownText = text;
-  keepLocal = true;
   removedRuleNotice = false;
-  status("Saving…");
-  renderActions();
-
-  // Dispatch during the input event. The service worker owns persistence and
-  // ordering after the popup closes, including writes waiting behind other edits.
-  try {
-    const result = await request({
-      type: "edit",
-      editorId: editor.id,
-      sequence,
-      base,
-      fallbackBase: editor.acknowledgedText,
-      text,
-    });
-    const latest = editor === session && sequence === editor.sequence;
-    if (!result.ignored && sequence > editor.acknowledgedSequence) {
-      editor.acknowledgedSequence = sequence;
-      editor.acknowledgedText = text;
-    }
-    if (latest) keepLocal = false;
-    acceptState(result.state);
-    if (!latest) return;
-
-    if (result.conflict) {
-      session = createEditorSession(state.text);
-      renderDraft(editor.id);
-      status("Edit saved as a draft");
-    } else {
-      status("Saved");
-    }
-    renderActions();
-    void refresh();
-  } catch {
-    if (editor === session && sequence === editor.sequence) {
-      status("Save failed. Keep this popup open.", true, true);
-    }
-  }
+  void autosave.save({ base, text });
 }
 
-async function changeRules(message, onSuccess) {
-  if (busy || keepLocal) return;
-  busy = true;
-  rules.disabled = true;
-  renderActions();
-  status("Saving…");
-  try {
-    const result = await request(message);
-    acceptState(result.state);
-    if (result.stale) status("Tab or rules changed. Try again.", true);
-    else {
-      onSuccess();
-      status("Saved");
+async function changeRules(buildMessage, onSuccess) {
+  if (autosave.localTextWins && !autosave.pendingEdit) return;
+
+  return autosave.run(async () => {
+    if (!(await autosave.flushUnqueued())) return;
+
+    rules.disabled = true;
+    status("Saving…");
+    try {
+      const result = await request(buildMessage());
+      acceptState(result.state);
+      if (result.stale) status(E.staleChange, { error: true });
+      else {
+        onSuccess();
+        status("Saved");
+      }
+    } catch {
+      status(E.changeSaveFailed, { error: true });
+    } finally {
+      rules.disabled = false;
+      void refresh();
     }
-  } catch {
-    status("Could not save the change. Try again.", true);
-  } finally {
-    busy = false;
-    rules.disabled = false;
-    renderActions();
-    void refresh();
-  }
+  });
 }
 
 function toggle(kind) {
@@ -263,50 +211,65 @@ function toggle(kind) {
   const enabled = !currentTab[kind];
   const { id, page } = currentTab;
   void changeRules(
-    { type: "set-membership", tabId: id, page, kind, enabled },
+    () => ({ type: "set-membership", tabId: id, page, kind, enabled }),
     () => {
-      removedRuleNotice =
-        !enabled && currentTab?.id === id && currentTab?.page === page;
+      removedRuleNotice = !enabled && currentTab?.id === id && currentTab?.page === page;
     }
   );
 }
 
-async function toggleIncognitoAutoMute() {
-  if (!state || incognitoToggle.disabled || busy) {
-    incognitoToggle.checked = state?.incognitoAutoMute ?? false;
+const preferenceToggles = [
+  {
+    toggle: incognitoToggle,
+    field: "incognitoAutoMute",
+    type: "set-incognito-auto-mute",
+    failure: E.incognitoAutoMuteSaveFailed,
+  },
+  {
+    toggle: muteAllToggle,
+    field: "muteAll",
+    type: "set-mute-all",
+    failure: E.muteAllSaveFailed,
+  },
+];
+
+async function togglePreference({ toggle, field, type, failure }) {
+  const enabled = toggle.checked;
+  if (!state || toggle.disabled) {
+    toggle.checked = state?.[field] ?? false;
     return;
   }
-  busy = true;
-  incognitoToggle.disabled = true;
-  incognitoError.textContent = "";
-  try {
-    const { state: saved } = await request({
-      type: "set-incognito-auto-mute",
-      enabled: incognitoToggle.checked,
-    });
-    acceptState(saved);
-  } catch {
-    incognitoToggle.checked = state.incognitoAutoMute;
-    incognitoError.textContent =
-      "Could not save Incognito Auto-Mute. Try again.";
-  } finally {
-    incognitoToggle.disabled = false;
-    busy = false;
-    void refresh();
-  }
+
+  return autosave.run(async () => {
+    if (!(await autosave.flushUnqueued())) {
+      toggle.checked = state[field];
+      return;
+    }
+
+    try {
+      const { state: saved } = await request({ type, enabled });
+      acceptState(saved);
+    } catch {
+      toggle.checked = state[field];
+      status(failure, { error: true });
+    } finally {
+      void refresh();
+    }
+  });
 }
 
-function resolveDraft(apply) {
+async function resolveDraft(apply) {
   const draft = state?.drafts.find(({ id }) => id === draftChoice.value);
   if (!draft) return;
+
   void changeRules(
-    {
+    () => ({
       type: "resolve-draft",
       draftId: draft.id,
       draftText: draft.text,
       expectedText: state.text,
       apply,
-    },
+    }),
     () => {
       removedRuleNotice = false;
     }
@@ -321,14 +284,22 @@ function selectTab(id) {
   void refresh();
 }
 
+rules.addEventListener("focus", () => {
+  editorFocused = true;
+});
 rules.addEventListener("input", saveEdit);
-retryButton.addEventListener("click", saveEdit);
+rules.addEventListener("blur", () => {
+  editorFocused = false;
+  if (autosave.pendingEdit) void autosave.flush();
+});
+retryButton.addEventListener("click", () => void autosave.retry());
 hostnameButton.addEventListener("click", () => toggle("hostname"));
 urlButton.addEventListener("click", () => toggle("url"));
-incognitoToggle.addEventListener("change", toggleIncognitoAutoMute);
+for (const preference of preferenceToggles)
+  preference.toggle.addEventListener("change", () => void togglePreference(preference));
 draftChoice.addEventListener("change", () => renderDraft());
-$("apply-draft").addEventListener("click", () => resolveDraft(true));
-$("discard-draft").addEventListener("click", () => resolveDraft(false));
+applyDraftButton.addEventListener("click", () => resolveDraft(true));
+discardDraftButton.addEventListener("click", () => resolveDraft(false));
 infoButton.addEventListener("click", () => infoModal.showModal());
 closeModal.addEventListener("click", () => infoModal.close());
 
@@ -364,3 +335,11 @@ chrome.tabs.onActivated.addListener(() => {
   void initializeTab();
 });
 void initializeTab();
+
+function closeEditor() {
+  closing = true;
+  if (autosave.pendingEdit) void autosave.flush();
+}
+
+window.addEventListener("pagehide", closeEditor);
+window.addEventListener("beforeunload", closeEditor);

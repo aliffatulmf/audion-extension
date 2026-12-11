@@ -20,14 +20,7 @@ const subject =
     .find((line) => line && !line.startsWith("#")) ?? "";
 
 if (!subject) fail("the subject line is empty.");
-if (allowedPrefixes.some((prefix) => subject.startsWith(prefix)))
-  process.exit(0);
+if (allowedPrefixes.some((prefix) => subject.startsWith(prefix))) process.exit(0);
 if (subject.length > maxSubjectLength)
-  fail(
-    "the subject is " +
-      subject.length +
-      " characters; keep it within " +
-      maxSubjectLength +
-      "."
-  );
+  fail("the subject is " + subject.length + " characters; keep it within " + maxSubjectLength + ".");
 if (/\.$/u.test(subject)) fail("the subject must not end with a period.");

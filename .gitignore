@@ -2,3 +2,6 @@ node_modules/
 coverage/
 npm-debug.log*
 .agents/
+dist/
+*.crx
+*.pem

@@ -1,19 +1,10 @@
 export function textEdit(before, after) {
   let start = 0;
-  while (
-    start < before.length &&
-    start < after.length &&
-    before[start] === after[start]
-  )
-    start += 1;
+  while (start < before.length && start < after.length && before[start] === after[start]) start += 1;
 
   let end = before.length;
   let afterEnd = after.length;
-  while (
-    end > start &&
-    afterEnd > start &&
-    before[end - 1] === after[afterEnd - 1]
-  ) {
+  while (end > start && afterEnd > start && before[end - 1] === after[afterEnd - 1]) {
     end -= 1;
     afterEnd -= 1;
   }
@@ -24,7 +15,6 @@ function applyTextEdit(text, { start, end, insert }) {
   return text.slice(0, start) + insert + text.slice(end);
 }
 
-/** Merge two single-span edits, or return null if their intent overlaps. */
 export function mergeRuleText(base, current, proposed) {
   if (base === current || proposed === current) return proposed;
   if (base === proposed) return current;
@@ -44,7 +34,6 @@ export function mergeRuleText(base, current, proposed) {
   return null;
 }
 
-/** Map a textarea's LF-based edit back to the stored text's line endings. */
 export function editTextareaText(stored, shown) {
   if (!stored.includes("\r")) return shown;
   const normalized = stored.replace(/\r\n|\r/gu, "\n");
@@ -55,7 +44,6 @@ export function editTextareaText(stored, shown) {
   for (const match of normalized.matchAll(/\n/gu)) {
     const index = match.index;
     if (index >= edit.end) break;
-    // The mapped end includes a CR for every preceding CRLF.
     const actual = index + end - edit.end;
     if (stored.slice(actual, actual + 2) !== "\r\n") continue;
     if (index < edit.start) start += 1;

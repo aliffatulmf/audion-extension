@@ -4,7 +4,6 @@ import { compileRules } from "../extension/core/rule-matcher.js";
 import { MAX_REGEX_RULES } from "../extension/core/regex-safety.js";
 import { parseWebUrl } from "../extension/core/url-utils.js";
 
-// opt-in benchmark: run with `npm run test:performance` on a quiet machine.
 const RULE_COUNTS = [100, 1_000, 5_000];
 const MATCH_POSITIONS = ["early", "late-regex", "no-match"];
 const SAMPLES = 7;
@@ -34,7 +33,6 @@ function median(run) {
   return samples[Math.floor(SAMPLES / 2)];
 }
 
-// Keep the rule mix proportional so per-rule cost stays comparable across sizes.
 function fixture(count) {
   const regexCount = Math.max(1, Math.round(count * REGEX_SHARE));
   assert(regexCount <= MAX_REGEX_RULES, "Fixture exceeds the regex rule cap");
@@ -42,43 +40,31 @@ function fixture(count) {
   const hostnameCount = count - regexCount - urlCount;
 
   const lines = ["early.example"];
-  for (let index = 1; index < hostnameCount; index += 1)
-    lines.push("site" + index + ".example");
-  for (let index = 0; index < urlCount; index += 1)
-    lines.push("https://url" + index + ".example/page");
+  for (let index = 1; index < hostnameCount; index += 1) lines.push("site" + index + ".example");
+  for (let index = 0; index < urlCount; index += 1) lines.push("https://url" + index + ".example/page");
   for (let index = 0; index < regexCount; index += 1)
-    lines.push(
-      "/^https?:\\/\\/late\\.test\\/podcast\\/episode-\\d+-r" +
-        index +
-        "\\.mp3$/i"
-    );
+    lines.push("/^https?:\\/\\/late\\.test\\/podcast\\/episode-\\d+-r" + index + "\\.mp3$/i");
 
   return {
     count,
     text: lines.join("\n"),
     urls: {
       early: parseWebUrl("https://early.example/"),
-      "late-regex": parseWebUrl(
-        "https://late.test/podcast/episode-42-r" + (regexCount - 1) + ".mp3"
-      ),
+      "late-regex": parseWebUrl("https://late.test/podcast/episode-42-r" + (regexCount - 1) + ".mp3"),
       "no-match": parseWebUrl("https://unmatched.test/clip"),
     },
   };
 }
 
-describe("rule engine performance", function () {
+describe("performance", function () {
   this.timeout(120_000);
 
   const fixtures = RULE_COUNTS.map(fixture);
 
-  it("reports parse and compile cost for proportional rule sets", function () {
+  it("reports parse and compile cost", function () {
     const rows = [];
     for (const { count, text } of fixtures) {
-      assert.equal(
-        compileRules(text).issueCount,
-        0,
-        "Fixture rules must be valid"
-      );
+      assert.equal(compileRules(text).issueCount, 0, "Fixture rules must be valid");
       rows.push({
         count,
         ms: median(() => {
@@ -87,13 +73,11 @@ describe("rule engine performance", function () {
       });
     }
 
-    // Reported only: parsing cost is informational, not a guardrail.
     console.log("\nParse and compile (median ms per compile)");
-    for (const { count, ms } of rows)
-      console.log(count + " rules: " + ms.toFixed(3) + " ms");
+    for (const { count, ms } of rows) console.log(count + " rules: " + ms.toFixed(3) + " ms");
   });
 
-  it("keeps normalized matching cost bounded across rule-set sizes", function () {
+  it("keeps matching cost bounded", function () {
     for (const position of MATCH_POSITIONS) {
       const perSize = fixtures.map(({ count, text, urls }) => {
         const rules = compileRules(text);
@@ -112,13 +96,9 @@ describe("rule engine performance", function () {
       });
 
       console.log("\nMatching " + position + " (median ms per match)");
-      for (const { count, ms } of perSize)
-        console.log(count + " rules: " + ms.toFixed(6) + " ms");
+      for (const { count, ms } of perSize) console.log(count + " rules: " + ms.toFixed(6) + " ms");
 
-      const normalizedGrowth =
-        perSize.at(-1).ms /
-        perSize.at(-1).count /
-        (perSize[0].ms / perSize[0].count);
+      const normalizedGrowth = perSize.at(-1).ms / perSize.at(-1).count / (perSize[0].ms / perSize[0].count);
       assert(
         normalizedGrowth <= MAX_NORMALIZED_GROWTH,
         position +

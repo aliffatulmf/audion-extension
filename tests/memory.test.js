@@ -24,12 +24,12 @@ async function assertHeapDoesNotAccumulate(runBatch) {
   );
 }
 
-describe("background lifecycle memory", function () {
+describe("lifecycle memory", function () {
   before(function () {
     assert.equal(typeof globalThis.gc, "function", "Run with --expose-gc");
   });
 
-  it("releases completed tab reconciliation jobs after tab churn", async function () {
+  it("releases reconcile jobs after churn", async function () {
     const controller = createTabController(
       {
         async get() {
@@ -55,16 +55,13 @@ describe("background lifecycle memory", function () {
     await assertHeapDoesNotAccumulate(async (round) => {
       const start = round * batchSize;
       await Promise.all(
-        Array.from({ length: batchSize }, (_, index) =>
-          controller.reconcileTab(start + index)
-        )
+        Array.from({ length: batchSize }, (_, index) => controller.reconcileTab(start + index))
       );
-      for (let index = 0; index < batchSize; index += 1)
-        controller.forgetTab(start + index);
+      for (let index = 0; index < batchSize; index += 1) controller.forgetTab(start + index);
     });
   });
 
-  it("releases completed toolbar icon refresh jobs after tab churn", async function () {
+  it("releases icon jobs after churn", async function () {
     const icon = createTabAudioIcon(
       {
         async get() {
@@ -80,13 +77,8 @@ describe("background lifecycle memory", function () {
 
     await assertHeapDoesNotAccumulate(async (round) => {
       const start = round * batchSize;
-      await Promise.all(
-        Array.from({ length: batchSize }, (_, index) =>
-          icon.refresh(start + index)
-        )
-      );
-      for (let index = 0; index < batchSize; index += 1)
-        icon.forget(start + index);
+      await Promise.all(Array.from({ length: batchSize }, (_, index) => icon.refresh(start + index)));
+      for (let index = 0; index < batchSize; index += 1) icon.forget(start + index);
     });
   });
 });

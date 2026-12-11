@@ -1,20 +1,13 @@
 import { parseWebUrl } from "../core/url-utils.js";
+import { ERROR_MESSAGES as E } from "../core/error-messages.js";
 
 function closedTab(error) {
-  return /No tab with id|Invalid tab ID|No current window|Tab was closed/i.test(
-    error?.message ?? ""
-  );
+  return /No tab with id|Invalid tab ID|No current window|Tab was closed/i.test(error?.message ?? "");
 }
 
-export function desiredMute(
-  tab,
-  rules,
-  extensionId,
-  incognitoAutoMute = false
-) {
+export function desiredMute(tab, rules, extensionId, incognitoAutoMute = false, muteAll = false) {
   if (typeof tab.mutedInfo?.muted !== "boolean") return undefined;
-  const shouldMute =
-    (incognitoAutoMute && tab.incognito) || rules.matches(parseWebUrl(tab.url));
+  const shouldMute = muteAll || (incognitoAutoMute && tab.incognito) || rules.matches(parseWebUrl(tab.url));
   if (!tab.mutedInfo.muted && shouldMute) return true;
   if (
     tab.mutedInfo.muted &&
@@ -26,19 +19,21 @@ export function desiredMute(
   return undefined;
 }
 
-export function createTabController(
-  tabs,
-  extensionId,
-  { readPolicy, isCurrent },
-  reportFailure
-) {
+export function createTabController(tabs, extensionId, { readPolicy, isCurrent }, reportFailure) {
   const pending = new Map();
 
-  async function reconcile(tabId, job) {
+  const wanted = (tab, policy) =>
+    desiredMute(tab, policy.rules, extensionId, policy.incognitoAutoMute, policy.muteAll);
+
+  async function reconcile(tabId, job, knownTab) {
     while (job.again && !job.removed) {
       job.again = false;
+      const snapshot = knownTab;
+      knownTab = undefined;
       const policy = await readPolicy();
       if (job.removed) return;
+
+      if (snapshot && !job.again && isCurrent(policy) && wanted(snapshot, policy) === undefined) continue;
 
       let tab;
       try {
@@ -53,19 +48,13 @@ export function createTabController(
         job.again = true;
         continue;
       }
-      const muted = desiredMute(
-        tab,
-        policy.rules,
-        extensionId,
-        policy.incognitoAutoMute
-      );
+
+      const muted = wanted(tab, policy);
       if (muted === undefined) continue;
 
       try {
         const updated = await tabs.update(tabId, { muted });
-        // A navigation can commit while the browser handles tabs.update().
-        if (updated?.url !== undefined && updated.url !== tab.url)
-          job.again = true;
+        if (updated?.url !== undefined && updated.url !== tab.url) job.again = true;
       } catch (error) {
         if (!job.removed && !closedTab(error)) throw error;
         return;
@@ -73,8 +62,9 @@ export function createTabController(
     }
   }
 
-  function reconcileTab(tabId) {
+  function reconcileTab(tabId, knownTab) {
     if (!Number.isInteger(tabId) || tabId < 0) return;
+
     const existing = pending.get(tabId);
     if (existing) {
       existing.again = true;
@@ -85,13 +75,12 @@ export function createTabController(
     pending.set(tabId, job);
     job.done = (async () => {
       try {
-        await reconcile(tabId, job);
-        // An event may arrive as reconcile() settles, before this continuation.
-        while (job.again && !job.removed) await reconcile(tabId, job);
+        do {
+          await reconcile(tabId, job, knownTab);
+          knownTab = undefined;
+        } while (job.again && !job.removed);
       } catch {
-        reportFailure(
-          "Could not update tab audio. Navigate that tab or change a mute setting to retry."
-        );
+        reportFailure(E.tabAudioUpdateFailed);
       } finally {
         if (pending.get(tabId) === job) pending.delete(tabId);
       }
@@ -102,14 +91,10 @@ export function createTabController(
   async function reconcileAll({ incognitoOnly = false } = {}) {
     try {
       const openTabs = await tabs.query({});
-      const relevantTabs = incognitoOnly
-        ? openTabs.filter((tab) => tab.incognito)
-        : openTabs;
-      await Promise.all(relevantTabs.map(({ id }) => reconcileTab(id)));
+      const relevantTabs = incognitoOnly ? openTabs.filter((tab) => tab.incognito) : openTabs;
+      await Promise.all(relevantTabs.map((tab) => reconcileTab(tab.id, tab)));
     } catch {
-      reportFailure(
-        "Could not read open tabs. Change a rule or reload the extension to retry."
-      );
+      reportFailure(E.tabsReadFailed);
     }
   }
 

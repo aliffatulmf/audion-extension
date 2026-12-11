@@ -1,50 +1,62 @@
-const sizes = [16, 24, 32];
+export const TAB_ICON_SIZES = [16, 24, 32];
+
+const MUTED_TITLE = "Audio Muter — Muted";
+const UNMUTED_TITLE = "Audio Muter — Unmuted";
+
+function iconPath(status) {
+  return Object.freeze(
+    Object.fromEntries(
+      TAB_ICON_SIZES.map((size) => [
+        size,
+        new URL("../assets/icons/" + status + "-" + size + ".png", import.meta.url).href,
+      ])
+    )
+  );
+}
+
+const ICON_PATHS = { muted: iconPath("muted"), unmuted: iconPath("unmuted") };
 
 export function createTabAudioIcon(tabs, action, reportFailure) {
   const pending = new Map();
+  const shownTitles = new Map();
 
-  function refresh(tabId) {
+  function refresh(tabId, knownTab) {
     if (!Number.isInteger(tabId) || tabId < 0) return;
+
     const previous = pending.get(tabId);
     const update = (async () => {
-      // Wait for the browser to finish any older icon write for this tab.
       await previous;
-      try {
-        if (pending.get(tabId) !== update) return;
-        const tab = await tabs.get(tabId);
-        const muted = tab.mutedInfo?.muted;
-        if (typeof muted !== "boolean" || pending.get(tabId) !== update) return;
+      const latest = () => pending.get(tabId) === update;
 
-        const status = muted ? "muted" : "unmuted";
-        // Chromium fetches icon paths from the service worker's location.
-        const path = Object.fromEntries(
-          sizes.map((size) => [
-            size,
-            new URL(
-              "../assets/icons/" + status + "-" + size + ".png",
-              import.meta.url
-            ).href,
-          ])
-        );
-        await action.setIcon({ tabId, path });
-        if (pending.get(tabId) === update) {
-          await action.setTitle({
-            tabId,
-            title: muted ? "Audio Muter — Muted" : "Audio Muter — Unmuted",
-          });
-        }
+      try {
+        if (!latest()) return;
+
+        const tab = knownTab ?? (await tabs.get(tabId));
+        const muted = tab?.mutedInfo?.muted;
+        if (typeof muted !== "boolean" || !latest()) return;
+
+        await action.setIcon({ tabId, path: muted ? ICON_PATHS.muted : ICON_PATHS.unmuted });
+        if (!latest()) return;
+
+        const title = muted ? MUTED_TITLE : UNMUTED_TITLE;
+        if (shownTitles.get(tabId) === title) return;
+
+        await action.setTitle({ tabId, title });
+        if (latest()) shownTitles.set(tabId, title);
       } catch {
-        if (pending.get(tabId) === update) reportFailure();
+        if (latest()) reportFailure();
       } finally {
-        if (pending.get(tabId) === update) pending.delete(tabId);
+        if (latest()) pending.delete(tabId);
       }
     })();
+
     pending.set(tabId, update);
     return update;
   }
 
   function forget(tabId) {
     pending.delete(tabId);
+    shownTitles.delete(tabId);
   }
 
   return { refresh, forget };

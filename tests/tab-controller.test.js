@@ -1,8 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  createTabController,
-  desiredMute,
-} from "../extension/background/tab-controller.js";
+import { createTabController, desiredMute } from "../extension/background/tab-controller.js";
 import { compileRules } from "../extension/core/rule-matcher.js";
 
 const extensionId = "audio-muter";
@@ -17,52 +14,25 @@ const otherMute = {
 const quiet = "https://quiet.test/";
 const loud = "https://loud.test/";
 
-describe("only unmutes tabs owned by this extension and avoids redundant updates", () => {
-  it("should only unmute tabs owned by this extension and avoid redundant updates", () => {
+describe("mute ownership", () => {
+  it("unmutes owned tabs, skips redundant writes", () => {
     const rules = compileRules("quiet.test");
-    assert.equal(
-      desiredMute({ url: quiet, mutedInfo: unmuted }, rules, extensionId),
-      true
-    );
-    assert.equal(
-      desiredMute({ url: loud, mutedInfo: ownMute }, rules, extensionId),
-      false
-    );
-    assert.equal(
-      desiredMute(
-        { url: "chrome://settings", mutedInfo: ownMute },
-        rules,
-        extensionId
-      ),
-      false
-    );
+    assert.equal(desiredMute({ url: quiet, mutedInfo: unmuted }, rules, extensionId), true);
+    assert.equal(desiredMute({ url: loud, mutedInfo: ownMute }, rules, extensionId), false);
+    assert.equal(desiredMute({ url: "chrome://settings", mutedInfo: ownMute }, rules, extensionId), false);
     for (const mutedInfo of [userMute, otherMute, { muted: true }, undefined]) {
-      assert.equal(
-        desiredMute({ url: quiet, mutedInfo }, rules, extensionId),
-        undefined
-      );
-      assert.equal(
-        desiredMute({ url: loud, mutedInfo }, rules, extensionId),
-        undefined
-      );
+      assert.equal(desiredMute({ url: quiet, mutedInfo }, rules, extensionId), undefined);
+      assert.equal(desiredMute({ url: loud, mutedInfo }, rules, extensionId), undefined);
     }
-    assert.equal(
-      desiredMute({ url: quiet, mutedInfo: ownMute }, rules, extensionId),
-      undefined
-    );
+    assert.equal(desiredMute({ url: quiet, mutedInfo: ownMute }, rules, extensionId), undefined);
   });
 });
 
-describe("Incognito Auto-Mute applies without a URL and preserves mute ownership", () => {
-  it("should apply Incognito Auto-Mute without a URL and preserve mute ownership", () => {
+describe("incognito auto-mute", () => {
+  it("applies without a URL, keeps ownership", () => {
     const rules = compileRules("quiet.test");
     function privateMute(mutedInfo, enabled, url) {
-      return desiredMute(
-        { url, mutedInfo, incognito: true },
-        rules,
-        extensionId,
-        enabled
-      );
+      return desiredMute({ url, mutedInfo, incognito: true }, rules, extensionId, enabled);
     }
     assert.equal(privateMute(unmuted, true), true);
     assert.equal(privateMute(unmuted, true, "chrome://newtab/"), true);
@@ -72,20 +42,37 @@ describe("Incognito Auto-Mute applies without a URL and preserves mute ownership
       assert.equal(privateMute(mutedInfo, false), undefined);
     }
     assert.equal(privateMute(ownMute, false, quiet), undefined);
+    assert.equal(desiredMute({ url: loud, mutedInfo: unmuted }, rules, extensionId, true), undefined);
+  });
+});
+
+describe("mute all tabs", () => {
+  it("applies to every accessible tab", () => {
+    const rules = compileRules("quiet.test");
+    assert.equal(desiredMute({ url: loud, mutedInfo: unmuted }, rules, extensionId, false, true), true);
+    assert.equal(desiredMute({ mutedInfo: unmuted }, rules, extensionId, false, true), true);
     assert.equal(
-      desiredMute({ url: loud, mutedInfo: unmuted }, rules, extensionId, true),
-      undefined
+      desiredMute(
+        { url: "chrome://newtab/", mutedInfo: unmuted, incognito: true },
+        rules,
+        extensionId,
+        false,
+        true
+      ),
+      true
     );
+    assert.equal(desiredMute({ url: loud, mutedInfo: ownMute }, rules, extensionId, false, false), false);
+    assert.equal(desiredMute({ url: loud, mutedInfo: ownMute }, rules, extensionId, false, true), undefined);
+    for (const mutedInfo of [userMute, otherMute, { muted: true }, undefined]) {
+      assert.equal(desiredMute({ url: loud, mutedInfo }, rules, extensionId, false, true), undefined);
+    }
   });
 });
 
 function setup() {
   const records = new Map([
     [1, { id: 1, url: quiet, windowId: 1, mutedInfo: unmuted }],
-    [
-      2,
-      { id: 2, url: quiet, windowId: 2, mutedInfo: unmuted, incognito: true },
-    ],
+    [2, { id: 2, url: quiet, windowId: 2, mutedInfo: unmuted, incognito: true }],
     [3, { id: 3, url: loud, windowId: 1, mutedInfo: userMute }],
     [4, { id: 4, url: loud, windowId: 1, mutedInfo: otherMute }],
   ]);
@@ -104,7 +91,7 @@ function setup() {
       return structuredClone(tab);
     },
   };
-  let policy = { rules: compileRules("quiet.test"), incognitoAutoMute: false };
+  let policy = { rules: compileRules("quiet.test"), incognitoAutoMute: false, muteAll: false };
   const controller = createTabController(
     api,
     extensionId,
@@ -123,11 +110,14 @@ function setup() {
     changeRules: (text) => {
       policy = { ...policy, rules: compileRules(text) };
     },
+    changeMuteAll: (muteAll) => {
+      policy = { ...policy, muteAll };
+    },
   };
 }
 
-describe("reconciles accessible tabs across windows and restores only owned mute states", () => {
-  it("should reconcile accessible tabs across windows and restore only owned mute states", async () => {
+describe("cross-window reconciliation", () => {
+  it("restores owned mutes, leaves others", async () => {
     const { controller, calls, changeRules } = setup();
     await controller.reconcileAll();
     changeRules("");
@@ -141,8 +131,28 @@ describe("reconciles accessible tabs across windows and restores only owned mute
   });
 });
 
-describe("ignores stale snapshots after navigation or a rule change during a read", () => {
-  it("should ignore stale snapshots after navigation or a rule change during a read", async () => {
+describe("mute all tabs off", () => {
+  it("mutes every window, releases own mutes", async () => {
+    const { controller, calls, changeRules, changeMuteAll } = setup();
+    changeRules("");
+    changeMuteAll(true);
+    await controller.reconcileAll();
+    assert.deepEqual(calls, [
+      [1, true],
+      [2, true],
+    ]);
+    calls.length = 0;
+    changeMuteAll(false);
+    await controller.reconcileAll();
+    assert.deepEqual(calls, [
+      [1, false],
+      [2, false],
+    ]);
+  });
+});
+
+describe("stale snapshots", () => {
+  it("is dropped after navigation or a rule change", async () => {
     const { controller, records, calls, api, changeRules } = setup();
     const original = api.get;
     const ready = Promise.withResolvers();
@@ -164,8 +174,8 @@ describe("ignores stale snapshots after navigation or a rule change during a rea
   });
 });
 
-describe("reconciles a newer navigation after a mute request was already sent", () => {
-  it("should reconcile a newer navigation after a mute request was already sent", async () => {
+describe("navigation races", () => {
+  it("reconciles navigation after a mute", async () => {
     const { controller, records, calls, api } = setup();
     const original = api.update;
     const ready = Promise.withResolvers();
@@ -188,8 +198,8 @@ describe("reconciles a newer navigation after a mute request was already sent", 
   });
 });
 
-describe("rechecks mute ownership if the user changes it while a read is in flight", () => {
-  it("should recheck mute ownership if the user changes it while a read is in flight", async () => {
+describe("ownership changes", () => {
+  it("rechecks ownership changed mid-read", async () => {
     const { controller, records, calls, api } = setup();
     const original = api.get;
     const ready = Promise.withResolvers();
@@ -210,8 +220,8 @@ describe("rechecks mute ownership if the user changes it while a read is in flig
   });
 });
 
-describe("ignores closed tabs and reports unexpected browser failures without URLs", () => {
-  it("should ignore closed tabs and report unexpected browser failures without URLs", async () => {
+describe("browser failures", () => {
+  it("ignores closed tabs, reports without URLs", async () => {
     const { controller, api, errors, records } = setup();
     records.delete(1);
     await controller.reconcileTab(1);
