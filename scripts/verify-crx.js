@@ -27,6 +27,14 @@ export function pickBrowser({ explicit, candidates = BROWSER_CANDIDATES, exists 
   return candidates.find((path) => exists(path));
 }
 
+export function resolveBrowser({ browser, skipBrowser = false } = {}) {
+  if (browser) return browser;
+  if (skipBrowser) return undefined;
+  throw new Error(
+    "No Chromium browser found; install Chrome or Edge, pass --browser <path>, or pass --skip-browser to accept the static checks alone"
+  );
+}
+
 export function browserLabel(browser) {
   const name = basename(browser).toLowerCase();
   if (name === "chrome.exe" || name === "chromium.exe") return "Chrome";
@@ -372,6 +380,7 @@ async function main() {
         "",
         "Verifies a packaged CRX against extension/ sources, cross-checks the container against a",
         "Chromium browser's own packer, and loads the packaged payload to probe the service worker.",
+        "Fails when no Chromium browser is found; --skip-browser accepts the static checks alone.",
         "See docs/adr/0009-package-crx-with-node.md.",
       ].join("\n")
     );
@@ -381,7 +390,7 @@ async function main() {
   const manifest = JSON.parse(await readFile(join(extension, "manifest.json"), "utf8"));
   const crxPath = options.crx ?? resolve(root, "dist", "audio-muter-" + manifest.version + ".crx");
   const archive = await readFile(crxPath).catch(() => {
-    throw new Error("Cannot read " + crxPath + "; run npm run crx first");
+    throw new Error("Cannot read " + crxPath + "; run npm run build first");
   });
 
   const parsed = parseCrx(archive);
@@ -403,10 +412,13 @@ async function main() {
   }
   note("Contents", "all " + packed.length + " entries match extension/");
 
-  const browser = pickBrowser({ explicit: options.browser });
+  const browser = resolveBrowser({
+    browser: pickBrowser({ explicit: options.browser }),
+    skipBrowser: options.skipBrowser,
+  });
   if (!browser) {
-    note("Chromium cross-check", "skipped, no Chromium browser found");
-    note("Browser probe", "skipped, no Chromium browser found");
+    note("Chromium cross-check", "skipped, --skip-browser");
+    note("Browser probe", "skipped, --skip-browser");
     console.log("\nStatic checks passed. Browser checks did not run.");
     return;
   }

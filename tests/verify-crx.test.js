@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { PassThrough } from "node:stream";
-import { BROWSER_CANDIDATES, browserLabel, createPipeClient, pickBrowser } from "../scripts/verify-crx.js";
+import {
+  BROWSER_CANDIDATES,
+  browserLabel,
+  createPipeClient,
+  pickBrowser,
+  resolveBrowser,
+} from "../scripts/verify-crx.js";
 
 const CHROME_64 = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const CHROME_32 = "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe";
@@ -59,6 +65,30 @@ describe("browser label", () => {
   it("labels an unknown binary by file name", () => {
     assert.equal(browserLabel("D:/browsers/chromium.exe"), "Chrome");
     assert.equal(browserLabel("D:/browsers/brave.exe"), "brave.exe");
+  });
+});
+
+describe("browser resolution", () => {
+  it("fails closed when no browser was found and no opt-out was given", () => {
+    assert.throws(() => resolveBrowser({}), /No Chromium browser found/u);
+  });
+
+  it("returns undefined only for the explicit opt-out", () => {
+    assert.equal(resolveBrowser({ skipBrowser: true }), undefined);
+  });
+
+  it("returns a discovered browser unchanged", () => {
+    const found = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+    assert.equal(resolveBrowser({ browser: found }), found);
+  });
+
+  it("lets a discovered browser win over the opt-out", () => {
+    const found = "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe";
+    assert.equal(resolveBrowser({ browser: found, skipBrowser: true }), found);
+  });
+
+  it("reports the actionable message when called with no arguments", () => {
+    assert.throws(() => resolveBrowser(), /No Chromium browser found/u);
   });
 });
 
