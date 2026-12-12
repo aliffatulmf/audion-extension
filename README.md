@@ -36,14 +36,14 @@ Enter one rule per line. Blank lines and lines starting with `#` are comments.
 
 This installs a packaged copy without Developer mode and without a web server. The policy only accepts an off-store extension on a managed device: Windows joined to Active Directory or Microsoft Entra, or enrolled in Chrome Enterprise Core, and macOS managed by MDM or a domain.
 
-1. Run `npm run crx`. It prints the extension ID and writes `extension.crx`; keep the `extension.pem` it uses, because a different key means a different ID.
-2. Save an update manifest next to the archive, replacing the ID and the file path:
+1. Run `npm run build`. It prints the extension ID and writes `dist/audio-muter-<version>.crx`. The `audio-muter.pem` signing key it reuses sits in the same `dist/` folder; keep it, because a different key means a different ID.
+2. Copy the archive where the policy will read it, then save an update manifest next to it, replacing the ID and the file path:
 
    ```xml
    <?xml version='1.0' encoding='UTF-8'?>
    <gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>
      <app appid='<extension ID from step 1>'>
-       <updatecheck codebase='file:///C:/audio-muter/extension.crx' version='<version from manifest.json>' />
+       <updatecheck codebase='file:///C:/audio-muter/audio-muter-<version from manifest.json>.crx' version='<version from manifest.json>' />
      </app>
    </gupdate>
    ```

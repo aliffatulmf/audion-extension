@@ -6,11 +6,10 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { parseCrx, readZipEntries, signatureMessage, verifyCrx } from "./build-crx.js";
+import { defaultKeyPath, parseCrx, readZipEntries, signatureMessage, verifyCrx } from "./build-crx.js";
 
 const root = resolve(import.meta.dirname, "..");
 const extension = resolve(root, "extension");
-const defaultKey = resolve(root, "extension.pem");
 const SKIPPED_FILES = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
 const PIPE_MESSAGE_TERMINATOR = "\0";
 export const BROWSER_CANDIDATES = [
@@ -415,10 +414,10 @@ async function main() {
   const label = browserLabel(browser);
   if (options.skipChromium) {
     note("Chromium cross-check", "skipped");
-  } else if (!existsSync(options.keyPath ?? defaultKey)) {
-    note("Chromium cross-check", "skipped, no signing key at " + (options.keyPath ?? defaultKey));
+  } else if (!existsSync(options.keyPath ?? defaultKeyPath)) {
+    note("Chromium cross-check", "skipped, no signing key at " + (options.keyPath ?? defaultKeyPath));
   } else {
-    const bytes = await crossCheckChromium(browser, archive, options.keyPath ?? defaultKey);
+    const bytes = await crossCheckChromium(browser, archive, options.keyPath ?? defaultKeyPath);
     note("Chromium cross-check", "header and signature match " + label + " (" + bytes + " byte payload)");
   }
 

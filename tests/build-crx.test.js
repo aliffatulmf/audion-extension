@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
@@ -30,7 +31,6 @@ describe("crx packaging", () => {
       const summary = await buildCrx({
         keyPath: join(directory, "key.pem"),
         outDir: join(directory, "dist"),
-        copyTo: null,
         verify: false,
       });
 
@@ -52,7 +52,6 @@ describe("crx packaging", () => {
       const options = {
         keyPath: join(directory, "key.pem"),
         outDir: join(directory, "dist"),
-        copyTo: null,
         verify: false,
       };
       const first = await buildCrx(options);
@@ -68,7 +67,6 @@ describe("crx packaging", () => {
       const summary = await buildCrx({
         keyPath: join(directory, "key.pem"),
         outDir: join(directory, "dist"),
-        copyTo: null,
         verify: false,
       });
       const entries = readZipEntries(parseCrx(await readFile(summary.output)).payload);
@@ -87,7 +85,6 @@ describe("crx packaging", () => {
         const options = {
           keyPath: join(directory, "key.pem"),
           outDir: join(directory, "dist"),
-          copyTo: null,
           verify: false,
         };
         const first = await buildCrx(options);
@@ -104,13 +101,25 @@ describe("crx packaging", () => {
       const summary = await buildCrx({
         keyPath: join(directory, "key.pem"),
         outDir: join(directory, "dist"),
-        copyTo: null,
         verify: false,
       });
       const archive = await readFile(summary.output);
       const tampered = Buffer.concat([archive, Buffer.from([0])]);
       assert.throws(() => verifyCrx(tampered), /signature/u);
       assert.equal(verifyCrx(archive), summary.id);
+    });
+  });
+
+  it("writes nothing outside the output directory", async () => {
+    const stray = resolve(root, "extension.crx");
+    assert.equal(existsSync(stray), false, "remove the stray " + stray + " before running the tests");
+    await withWorkspace(async (directory) => {
+      await buildCrx({
+        keyPath: join(directory, "key.pem"),
+        outDir: join(directory, "dist"),
+        verify: false,
+      });
+      assert.equal(existsSync(stray), false, "the build copied the archive into the repository root");
     });
   });
 });

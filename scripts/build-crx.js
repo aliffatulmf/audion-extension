@@ -14,9 +14,8 @@ import { deflateRawSync, inflateRawSync } from "node:zlib";
 
 const root = resolve(import.meta.dirname, "..");
 const defaultExtension = resolve(root, "extension");
-const defaultKey = resolve(root, "extension.pem");
-const defaultOut = resolve(root, "dist");
-const rootCrx = resolve(root, "extension.crx");
+export const defaultOutDir = resolve(root, "dist");
+export const defaultKeyPath = resolve(defaultOutDir, "audio-muter.pem");
 
 const CRX_MAGIC = "Cr24";
 const CRX_VERSION = 3;
@@ -260,9 +259,8 @@ async function loadKey(keyPath) {
 
 export async function buildCrx(options = {}) {
   const extensionDir = options.extensionDir ?? defaultExtension;
-  const keyPath = options.keyPath ?? defaultKey;
-  const outDir = options.outDir ?? defaultOut;
-  const copyTo = options.copyTo === undefined ? rootCrx : options.copyTo;
+  const keyPath = options.keyPath ?? defaultKeyPath;
+  const outDir = options.outDir ?? defaultOutDir;
 
   if (options.verify ?? true) {
     const check = spawnSync(process.execPath, [resolve(root, "scripts", "check.js")], {
@@ -312,16 +310,11 @@ export async function buildCrx(options = {}) {
   const output = join(outDir, "audio-muter-" + manifest.version + ".crx");
   await mkdir(outDir, { recursive: true });
   await writeFile(output, archive);
-  if (copyTo) {
-    await mkdir(dirname(copyTo), { recursive: true });
-    await writeFile(copyTo, archive);
-  }
 
   return {
     id,
     version: manifest.version,
     output,
-    copy: copyTo,
     files: files.length,
     bytes: archive.length,
     createdKey: created ? keyPath : undefined,
@@ -337,7 +330,6 @@ function parseArguments(argv) {
     else if (argument === "--key") options.keyPath = resolve(argv[(index += 1)]);
     else if (argument === "--out") options.outDir = resolve(argv[(index += 1)]);
     else if (argument === "--extension") options.extensionDir = resolve(argv[(index += 1)]);
-    else if (argument === "--no-copy") options.copyTo = null;
     else throw new Error("Unknown argument " + argument);
   }
   return options;
@@ -357,7 +349,6 @@ async function main() {
   }
   console.log("Extension ID " + summary.id);
   console.log("Packed " + summary.files + " files into " + summary.output + " (" + summary.bytes + " bytes)");
-  if (summary.copy) console.log("Copied to " + summary.copy);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
