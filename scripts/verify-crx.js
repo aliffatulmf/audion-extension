@@ -12,6 +12,7 @@ const root = resolve(import.meta.dirname, "..");
 const extension = resolve(root, "extension");
 const defaultKey = resolve(root, "extension.pem");
 const SKIPPED_FILES = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
+const PIPE_MESSAGE_TERMINATOR = "\0";
 export const BROWSER_CANDIDATES = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
@@ -163,26 +164,75 @@ function cdpEvaluate(url, expression, timeout = 20_000) {
   });
 }
 
-async function waitForWorker(port, workerPath, deadline) {
+export function createPipeClient({ readable, writable }) {
+  const pending = new Map();
+  let buffer = "";
+  let nextId = 1;
+
+  readable.setEncoding("utf8");
+  readable.on("data", (chunk) => {
+    buffer += chunk;
+    let end;
+    while ((end = buffer.indexOf(PIPE_MESSAGE_TERMINATOR)) >= 0) {
+      const text = buffer.slice(0, end);
+      buffer = buffer.slice(end + 1);
+      if (!text) continue;
+      const message = JSON.parse(text);
+      const handler = pending.get(message.id);
+      if (!handler) continue;
+      pending.delete(message.id);
+      if (message.error) handler.fail(new Error(message.error.message));
+      else handler.done(message.result);
+    }
+  });
+
+  return (method, params = {}) =>
+    new Promise((done, fail) => {
+      const id = nextId++;
+      pending.set(id, { done, fail });
+      writable.write(JSON.stringify({ id, method, params }) + PIPE_MESSAGE_TERMINATOR);
+    });
+}
+
+async function loadUnpackedExtension(child, unpacked) {
+  const send = createPipeClient({ readable: child.stdio[4], writable: child.stdio[3] });
+  const loaded = await withDeadline(
+    send("Extensions.loadUnpacked", { path: unpacked }),
+    20_000,
+    "The browser did not answer Extensions.loadUnpacked"
+  ).catch((error) => {
+    throw new Error(
+      "Cannot load the payload over CDP (" +
+        error.message +
+        "); loading an unpacked extension this way needs Chrome or Edge 137 or newer"
+    );
+  });
+  assert.match(loaded.id, /^[a-p]{32}$/u, "The browser reported an unusable extension id");
+  return loaded.id;
+}
+
+function withDeadline(work, milliseconds, message) {
+  let timer;
+  const expiry = new Promise((settle, fail) => {
+    timer = setTimeout(() => fail(new Error(message)), milliseconds);
+  });
+  return Promise.race([work, expiry]).finally(() => clearTimeout(timer));
+}
+
+async function waitForWorker(port, extensionId, workerPath, deadline) {
   while (Date.now() < deadline) {
     try {
       const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-      const candidates = targets.filter((target) => {
+      const worker = targets.find((target) => {
         if (target.type !== "service_worker" || !target.webSocketDebuggerUrl) return false;
         try {
-          return new URL(target.url).pathname === "/" + workerPath;
+          const url = new URL(target.url);
+          return url.host === extensionId && url.pathname === "/" + workerPath;
         } catch {
           return false;
         }
       });
-      for (const candidate of candidates) {
-        const name = await cdpEvaluate(
-          candidate.webSocketDebuggerUrl,
-          "chrome.runtime.getManifest().name",
-          5_000
-        ).catch(() => undefined);
-        if (name) return candidate;
-      }
+      if (worker) return worker;
     } catch {}
     await new Promise((done) => setTimeout(done, 250));
   }
@@ -213,29 +263,40 @@ async function probeBrowser(browser, archive) {
   let spawnError;
   try {
     const unpacked = await unpackPayload(archive, workspace);
+    // Chrome 137 dropped --load-extension, so the payload goes in through the CDP Extensions domain
+    // instead, which the browser only exposes on the remote debugging pipe (fds 3 and 4).
     child = spawn(
       browser,
       [
         "--user-data-dir=" + profile,
-        "--load-extension=" + unpacked,
-        "--disable-extensions-except=" + unpacked,
+        "--remote-debugging-pipe",
         "--remote-debugging-port=" + port,
+        "--enable-unsafe-extension-debugging",
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-sync",
         "about:blank",
       ],
-      { stdio: "ignore" }
+      { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] }
     );
     child.on("error", (error) => {
       spawnError = error;
     });
 
-    const worker = await waitForWorker(port, manifest.background.service_worker, Date.now() + 40_000).catch(
-      (error) => {
-        throw spawnError ?? error;
-      }
-    );
+    const extensionId = await loadUnpackedExtension(child, unpacked).catch((error) => {
+      if (spawnError) throw spawnError;
+      if (child.exitCode !== null)
+        throw new Error("The browser exited with code " + child.exitCode + " before the probe finished");
+      throw error;
+    });
+    const worker = await waitForWorker(
+      port,
+      extensionId,
+      manifest.background.service_worker,
+      Date.now() + 40_000
+    ).catch((error) => {
+      throw spawnError ?? error;
+    });
     const probe = await cdpEvaluate(
       worker.webSocketDebuggerUrl,
       `(async () => {

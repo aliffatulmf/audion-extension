@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { BROWSER_CANDIDATES, browserLabel, pickBrowser } from "../scripts/verify-crx.js";
+import { PassThrough } from "node:stream";
+import { BROWSER_CANDIDATES, browserLabel, createPipeClient, pickBrowser } from "../scripts/verify-crx.js";
 
 const CHROME_64 = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const CHROME_32 = "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe";
@@ -58,5 +59,57 @@ describe("browser label", () => {
   it("labels an unknown binary by file name", () => {
     assert.equal(browserLabel("D:/browsers/chromium.exe"), "Chrome");
     assert.equal(browserLabel("D:/browsers/brave.exe"), "brave.exe");
+  });
+});
+
+describe("debugging pipe", () => {
+  function connect() {
+    const fromBrowser = new PassThrough();
+    const toBrowser = new PassThrough();
+    const requests = [];
+    toBrowser.setEncoding("utf8");
+    toBrowser.on("data", (chunk) => {
+      for (const frame of chunk.split("\0")) if (frame) requests.push(JSON.parse(frame));
+    });
+    return {
+      fromBrowser,
+      requests,
+      send: createPipeClient({ readable: fromBrowser, writable: toBrowser }),
+    };
+  }
+
+  it("numbers requests and answers them by id, across split chunks", async () => {
+    const { fromBrowser, requests, send } = connect();
+    const load = send("Extensions.loadUnpacked", { path: "C:/unpacked" });
+    const targets = send("Target.getTargets");
+
+    assert.deepEqual(
+      requests.map((request) => [request.id, request.method]),
+      [
+        [1, "Extensions.loadUnpacked"],
+        [2, "Target.getTargets"],
+      ]
+    );
+    assert.deepEqual(requests[0].params, { path: "C:/unpacked" });
+
+    fromBrowser.write('{"id":2,"result":{"targetInfos":[]}}\0{"id":1,');
+    fromBrowser.write('"result":{"id":"abcdefghijklmnopabcdefghijklmnop"}}\0');
+
+    assert.deepEqual(await targets, { targetInfos: [] });
+    assert.deepEqual(await load, { id: "abcdefghijklmnopabcdefghijklmnop" });
+  });
+
+  it("rejects with the browser's own error", async () => {
+    const { fromBrowser, send } = connect();
+    const failed = send("Extensions.loadUnpacked", { path: "C:/missing" });
+    fromBrowser.write('{"id":1,"error":{"code":-32601,"message":"method not found"}}\0');
+    await assert.rejects(failed, /method not found/u);
+  });
+
+  it("ignores a reply it never asked for", async () => {
+    const { fromBrowser, send } = connect();
+    const targets = send("Target.getTargets");
+    fromBrowser.write('{"id":9,"result":{"targetInfos":["stray"]}}\0{"id":1,"result":{"targetInfos":[]}}\0');
+    assert.deepEqual(await targets, { targetInfos: [] });
   });
 });
