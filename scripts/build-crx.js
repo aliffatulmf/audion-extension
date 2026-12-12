@@ -265,7 +265,7 @@ export async function buildCrx(options = {}) {
   const copyTo = options.copyTo === undefined ? rootCrx : options.copyTo;
 
   if (options.verify ?? true) {
-    const check = spawnSync(process.execPath, [resolve(root, "scripts", "validate.js")], {
+    const check = spawnSync(process.execPath, [resolve(root, "scripts", "check.js")], {
       cwd: root,
       stdio: "inherit",
     });

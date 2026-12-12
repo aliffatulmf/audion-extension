@@ -7,16 +7,15 @@
     "node": ">=22"
   },
   "scripts": {
+    "build": "node scripts/build-crx.js",
+    "build:verify": "node scripts/verify-crx.js",
+    "check": "node scripts/check.js && npm run fmt:style:check && npm test",
+    "fmt:style": "prettier --write .",
+    "fmt:style:check": "prettier --check .",
     "test": "node --expose-gc ./node_modules/mocha/bin/mocha.js \"tests/*.test.js\" --ignore \"tests/rule-performance.test.js\"",
-    "test:memory": "node --expose-gc ./node_modules/mocha/bin/mocha.js tests/memory.test.js",
-    "test:performance": "node ./node_modules/mocha/bin/mocha.js tests/rule-performance.test.js",
-    "check": "node scripts/validate.js",
-    "validate": "npm run check && npm run format:check && npm test",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "icons": "node scripts/make-icons.js",
-    "crx": "node scripts/build-crx.js",
-    "verify:crx": "node scripts/verify-crx.js"
+    "test:mem": "node --expose-gc ./node_modules/mocha/bin/mocha.js tests/memory.test.js",
+    "test:perf": "node ./node_modules/mocha/bin/mocha.js tests/rule-performance.test.js",
+    "icons": "node scripts/make-icons.js"
   },
   "devDependencies": {
     "mocha": "^10.7.0",
