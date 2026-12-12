@@ -4,13 +4,13 @@ Status: Accepted.
 
 ## Context
 
-The extension's only performance test, `tests/rule-performance.test.js`, measures rule matching. Matching costs 0.0001–0.0013 ms per rule at 100–5,000 rules, so the layer it guards is effectively free, and `npm test` excluded the file anyway, so neither `npm run validate` nor the pre-commit hook ran it.
+The extension's only performance test, `tests/rule-performance.test.js`, measures rule matching. Matching costs 0.0001–0.0013 ms per rule at 100–5,000 rules, so the layer it guards is effectively free, and `npm test` excluded the file anyway, so neither `npm run check` nor the pre-commit hook ran it.
 
 The expensive layer is browser API calls: each one is a service worker round trip. Measurement of the real paths found five calls per muted tab — a `tabs.get` in the controller, a `tabs.update`, then a second `tabs.get`, an `action.setIcon`, and an unconditional `action.setTitle`. Mute All Tabs over 20 tabs therefore spent 101 calls, and two of those five per tab repeated a read of a tab the browser had already handed over.
 
 ## Decision
 
-Browser API call count is the performance budget, and `tests/api-call-budget.test.js` asserts it. It runs as part of `npm test`, so `npm run validate` and the pre-commit hook enforce it.
+Browser API call count is the performance budget, and `tests/api-call-budget.test.js` asserts it. It runs as part of `npm test`, so `npm run check` and the pre-commit hook enforce it.
 
 The budget is one read, one write, one icon, and one tooltip per tab. Four changes keep the hot paths inside it:
 
