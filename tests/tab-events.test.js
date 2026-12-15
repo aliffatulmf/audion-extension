@@ -30,7 +30,7 @@ function createHarness() {
       forgetTab: record("forgetTab"),
     },
     audioIcon: { refresh: record("refresh"), forget: record("forget") },
-    storage: { read: async () => ({ incognitoAutoMute: true, muteAll: false }) },
+    shouldRemute: async () => true,
     reportFailure: () => assert.fail("Unexpected storage failure"),
   });
 

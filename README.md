@@ -7,6 +7,7 @@ every matching tab is muted as it loads, navigates, or as your rules change.
 ## Features
 
 - Mutes any tab whose address matches one of your rules, and releases the mute when no rule matches anymore.
+- Restores the mute after a manual unmute on matching domains, subdomains and exact URLs. Regex-only matches still allow manual unmuting when both broader preferences are off.
 - Shows a distinct speaker icon per mute state, mirrored by an **On** / **Off** pill in the popup.
 - **Mute All Tabs** silences every accessible tab in every window, including private windows, no matter what the rules say.
 - **Incognito Auto-Mute** keeps private-window tabs muted as they open. It is On by default once you allow private-window access.
@@ -32,7 +33,29 @@ Enter one rule per line. Blank lines and lines starting with `#` are comments.
 2. Enable **Developer mode**, choose **Load unpacked**, and select the [extension](extension/) directory. Nothing is hosted or published; the extension loads straight from this folder.
 3. Open Audio Muter from the toolbar. For private windows, open the extension's details and turn on **Allow in Incognito** or **Allow in InPrivate**.
 
-### With a browser policy
+### Let users install with `ExtensionInstallAllowlist`
+
+Use this option on managed Windows devices that permit self-hosted extensions. The allowlist exempts Audio Muter from an extension blocklist. Users still choose whether to install it and can remove it later. For [self-hosted Edge extensions](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-manage-extensions-webstore), Windows must be joined to Active Directory, including hybrid join. Microsoft Entra join alone is insufficient.
+
+1. Run `npm run build` and copy the printed extension ID. Keep `dist/audio-muter.pem` private and reuse it for future builds so the ID stays the same.
+2. Host the generated `dist/audio-muter-<version>.crx` and a page linking to it in a dedicated HTTPS directory you control. Serve the CRX as `application/x-chrome-extension`. [Chromium requires both the linking page and the CRX URL to match allowed sources](https://chromium.googlesource.com/chromium/src/+/HEAD/components/policy/resources/templates/policy_definitions/Extensions/ExtensionInstallSources.yaml).
+3. As an administrator, use the registry base for your browser.
+
+   | Browser | Registry base                           | Policy page       |
+   | ------- | --------------------------------------- | ----------------- |
+   | Chrome  | `HKLM\SOFTWARE\Policies\Google\Chrome`  | `chrome://policy` |
+   | Edge    | `HKLM\SOFTWARE\Policies\Microsoft\Edge` | `edge://policy`   |
+
+   Under that base, add a string value (`REG_SZ`) in each subkey below. Use the next unused number as the value name in each list, starting with `1`. Preserve existing entries.
+
+   | Subkey                      | Value data                                                                    |
+   | --------------------------- | ----------------------------------------------------------------------------- |
+   | `ExtensionInstallAllowlist` | The 32-character extension ID alone, with no update URL                       |
+   | `ExtensionInstallSources`   | `https://extensions.example.com/audio-muter/*` with your actual host and path |
+
+4. Open the policy page, select **Reload policies**, and verify both entries appear without errors. Open the hosted page, click the CRX link, and confirm installation. Check for Audio Muter on `chrome://extensions` or `edge://extensions`.
+
+### Install automatically with `ExtensionInstallForcelist`
 
 This installs a packaged copy without Developer mode and without a web server. The policy only accepts an off-store extension on a managed device: Windows joined to Active Directory or Microsoft Entra, or enrolled in Chrome Enterprise Core, and macOS managed by MDM or a domain.
 

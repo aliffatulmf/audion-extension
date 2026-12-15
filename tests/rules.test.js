@@ -12,6 +12,14 @@ import {
 const matches = (text, url) => compileRules(text).matches(parseWebUrl(url));
 
 describe("hostname rules", () => {
+  it("restores mutes for subdomains but leaves regex-only matches unlocked", () => {
+    const rules = compileRules("quiet.test\n/episode/");
+    assert.equal(rules.matchesDomainOrUrl(parseWebUrl("https://a.b.quiet.test/")), true);
+    const regexOnly = parseWebUrl("https://notquiet.test/episode");
+    assert.equal(rules.matches(regexOnly), true);
+    assert.equal(rules.matchesDomainOrUrl(regexOnly), false);
+  });
+
   it("normalizes and matches at domain boundaries", () => {
     const rules = compileRules(" EXAMPLE.COM. \napi.example.net\nBÜCHER.example\n127.0.0.1\n[::1]");
     for (const url of [

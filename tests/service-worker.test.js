@@ -44,6 +44,8 @@ describe("popup saves", () => {
     ]);
     let disk = {};
     let queryCount = 0;
+    let getCount = 0;
+    let updateCount = 0;
     let pauseWrite;
     const runtime = {
       id,
@@ -63,9 +65,11 @@ describe("popup saves", () => {
         return structuredClone(Array.from(records.values()));
       },
       async get(tabId) {
+        getCount++;
         return structuredClone(records.get(tabId));
       },
       async update(tabId, { muted }) {
+        updateCount++;
         const tab = records.get(tabId);
         tab.mutedInfo = { muted, reason: "extension", extensionId: id };
         tabs.onUpdated.fire(tabId, { mutedInfo: tab.mutedInfo }, tab);
@@ -186,13 +190,17 @@ describe("popup saves", () => {
     assert.equal(inspected.tab.muted, true);
 
     assert.equal(queryCount, 3, "New tabs reconcile individually and staged keystrokes apply once");
-    normal.mutedInfo = { muted: false, reason: "user" };
-    tabs.onUpdated.fire(1, { mutedInfo: normal.mutedInfo }, normal);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      normal.mutedInfo = { muted: false, reason: "user" };
+      tabs.onUpdated.fire(1, { mutedInfo: normal.mutedInfo }, normal);
+      await waitFor(() => normal.mutedInfo.muted, "A domain rule restores the mute after each unmute");
+    }
+    assert.equal(queryCount, 3, "Restoring the mute never scans other tabs");
     const setAutoMute = (enabled) => popup({ type: "set-incognito-auto-mute", enabled });
     assert.equal((await setAutoMute(false)).data.state.incognitoAutoMute, false);
     await waitFor(() => !newPrivateTab.mutedInfo.muted && !newWindowTab.mutedInfo.muted);
     assert(privateTab.mutedInfo.muted, "A matching rule still applies");
-    assert.equal(normal.mutedInfo.muted, false, "Preference changes only reconcile private tabs");
+    assert.equal(normal.mutedInfo.muted, true, "The domain rule still applies in normal windows");
     assert.equal((await setAutoMute(true)).data.state.incognitoAutoMute, true);
     await waitFor(() => newPrivateTab.mutedInfo.muted && newWindowTab.mutedInfo.muted);
     assert.equal((await setAutoMute(false)).data.state.incognitoAutoMute, false);
@@ -276,6 +284,25 @@ describe("popup saves", () => {
     tabs.onUpdated.fire(3, { url: newTab.url }, newTab);
     await waitFor(() => titles.get(3) === "Audio Muter — Unmuted");
     assert.equal(icons.get(3), iconUrl("unmuted"));
+
+    await popup({ type: "set-membership", kind: "url", enabled: true, tabId: 2, page: privateTab.url });
+    await waitFor(() => privateTab.mutedInfo.muted);
+    await setImmediate();
+    const before = { reads: getCount, writes: updateCount, queries: queryCount };
+    function unmute(tab) {
+      tab.mutedInfo = { muted: false, reason: "user" };
+      tabs.onUpdated.fire(tab.id, { mutedInfo: tab.mutedInfo }, structuredClone(tab));
+    }
+    unmute(normal);
+    await setImmediate();
+    assert.equal(normal.mutedInfo.muted, false, "A different path on the same domain stays unmuted");
+    assert.equal(getCount, before.reads);
+    unmute(privateTab);
+    await setImmediate();
+    assert.equal(privateTab.mutedInfo.muted, true, "An exact URL stays muted with both preferences off");
+    assert.equal(getCount, before.reads + 1);
+    assert.equal(updateCount, before.writes + 1);
+    assert.equal(queryCount, before.queries);
 
     delete globalThis.chrome;
   });

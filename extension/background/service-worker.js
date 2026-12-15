@@ -180,7 +180,14 @@ createTabEvents({
   extensionId: chrome.runtime.id,
   controller: tabs,
   audioIcon,
-  storage,
+  async shouldRemute(tab) {
+    const { text, incognitoAutoMute, muteAll } = await storage.read();
+    return (
+      muteAll ||
+      (tab?.incognito && incognitoAutoMute) ||
+      rulesFor(text).matchesDomainOrUrl(parseWebUrl(tab?.url))
+    );
+  },
   reportFailure,
 });
 

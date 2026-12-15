@@ -1,6 +1,6 @@
 import { ERROR_MESSAGES as E } from "../core/error-messages.js";
 
-export function createTabEvents({ tabs, extensionId, controller, audioIcon, storage, reportFailure }) {
+export function createTabEvents({ tabs, extensionId, controller, audioIcon, shouldRemute, reportFailure }) {
   function onCreated(tab) {
     void controller.reconcileTab(tab.id, tab);
     if (tab.active) void audioIcon.refresh(tab.id, tab);
@@ -23,10 +23,9 @@ export function createTabEvents({ tabs, extensionId, controller, audioIcon, stor
     controller.ownershipChanged(id);
     if (changes.mutedInfo.muted !== false) return;
 
-    void storage
-      .read()
-      .then(({ incognitoAutoMute, muteAll }) => {
-        if (muteAll || (tab?.incognito && incognitoAutoMute)) return controller.reconcileTab(id);
+    void shouldRemute(tab)
+      .then((required) => {
+        if (required) return controller.reconcileTab(id);
       })
       .catch(() => reportFailure(E.mutePreferenceReadFailed));
   }

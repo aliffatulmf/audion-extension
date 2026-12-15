@@ -14,7 +14,7 @@ export function compileRules(text) {
     if (rule.kind === "regex") regexes.set(rule.key, rule.expression);
   }
 
-  function matches(url) {
+  function matchesDomainOrUrl(url) {
     if (!url) return false;
     if (urls.has(url.href)) return true;
 
@@ -26,7 +26,12 @@ export function compileRules(text) {
       host = host.slice(dot + 1);
     }
 
-    if (url.href.length > MAX_REGEX_URL_LENGTH) return false;
+    return false;
+  }
+
+  function matches(url) {
+    if (matchesDomainOrUrl(url)) return true;
+    if (!url || url.href.length > MAX_REGEX_URL_LENGTH) return false;
     for (const expression of regexes.values()) {
       expression.lastIndex = 0;
       if (expression.test(url.href)) return true;
@@ -42,7 +47,7 @@ export function compileRules(text) {
     };
   }
 
-  return { issues, issueCount, matches, membership };
+  return { issues, issueCount, matches, matchesDomainOrUrl, membership };
 }
 
 export function setRuleMembership(text, kind, url, enabled) {
