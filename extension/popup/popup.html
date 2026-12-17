@@ -40,7 +40,7 @@
         <summary>Advanced</summary>
         <div class="mute-body">
           <label class="switch-row">
-            <span id="mute-all-label" class="switch-label">Mute all tabs</span>
+            <span id="mute-all-label" class="switch-label">Mute All Tabs</span>
             <span class="switch">
               <input
                 id="toggle-mute-all"
@@ -55,7 +55,7 @@
             </span>
           </label>
           <label class="switch-row">
-            <span id="incognito-auto-mute-label" class="switch-label">Incognito auto-mute</span>
+            <span id="incognito-auto-mute-label" class="switch-label">Incognito Auto-Mute</span>
             <span class="switch">
               <input
                 id="toggle-incognito-auto-mute"
@@ -135,9 +135,10 @@
       <dialog id="info-modal" class="info-modal" aria-labelledby="info-title">
         <h2 id="info-title">Rule format</h2>
         <ol class="info-list">
-          <li>One rule per line.</li>
-          <li>Use <code>#</code> for comments.</li>
-          <li>Domain and URL patterns supported.</li>
+          <li>One rule per line; <code>#</code> starts a comment.</li>
+          <li>Domain: <code>example.com</code> also matches its subdomains.</li>
+          <li>URL: <code>example.com/api</code> (HTTP and HTTPS) or <code>https://example.com/api</code>.</li>
+          <li>Regex: <code>/^https?:\/\/example\.com\//</code> tests the tab URL.</li>
         </ol>
         <button id="close-modal" class="close-button" type="button" aria-label="Close">
           <svg
