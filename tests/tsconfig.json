@@ -1,0 +1,12 @@
+{
+  "//": "Type-checks the TypeScript tests only. Tests stay lenient: mocks and fixtures are loosely typed on purpose.",
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node", "mocha", "chrome"],
+    "strict": false,
+    "noUncheckedIndexedAccess": false,
+    "allowJs": true
+  },
+  "include": ["./**/*.ts", "../extension/**/*.ts", "../scripts/**/*.js"]
+}

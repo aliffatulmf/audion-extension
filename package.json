@@ -6,20 +6,25 @@
   "scripts": {
     "build": "node scripts/compile.js",
     "build:verify": "node scripts/verify.js",
-    "check": "node scripts/check.js && npm run fmt:style:check && npm test",
+    "check": "node scripts/check.js && npm run typecheck && npm run fmt:style:check && npm test",
     "fmt:style": "oxfmt .",
     "fmt:style:check": "oxfmt --check .",
-    "test": "node --expose-gc ./node_modules/mocha/bin/mocha.js \"tests/*.test.js\" --ignore \"tests/rule-performance.test.js\"",
-    "test:mem": "node --expose-gc ./node_modules/mocha/bin/mocha.js tests/memory.test.js",
-    "test:perf": "node ./node_modules/mocha/bin/mocha.js tests/rule-performance.test.js",
+    "test": "node --expose-gc ./node_modules/mocha/bin/mocha.js \"tests/*.test.ts\" --ignore \"tests/rule-performance.test.ts\"",
+    "test:mem": "node --expose-gc ./node_modules/mocha/bin/mocha.js tests/memory.test.ts",
+    "test:perf": "node ./node_modules/mocha/bin/mocha.js tests/rule-performance.test.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tests/tsconfig.json",
     "icons": "node scripts/make-icons.js",
     "fix": "ultracite fix"
   },
   "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^26.6.12",
     "mocha": "^10.7.0",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.98.0",
     "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
     "ultracite": "^8.3.2"
   },
   "engines": {
