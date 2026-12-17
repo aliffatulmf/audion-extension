@@ -1,7 +1,23 @@
+# Dependencies
 node_modules/
+
+# Test output
 coverage/
-npm-debug.log*
-.agents/
-dist/
+
+# Build output and packaged extension
+build/
 *.crx
+
+# Signing keys (build/audion.pem holds the extension identity)
 *.pem
+
+# Logs
+npm-debug.log*
+*.log
+
+# Installed agent skills (restore with `npx skills install`)
+.agents/
+
+# OS noise
+.DS_Store
+Thumbs.db
