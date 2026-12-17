@@ -338,12 +338,14 @@ export async function buildCrx(options = {}) {
   if (options.verify ?? true) {
     const check = spawnSync(process.execPath, [resolve(root, "scripts", "check.js")], {
       cwd: root,
-      stdio: "inherit",
+      encoding: "utf-8",
     });
     if (check.error) {
       throw check.error;
     }
     if (check.status !== 0) {
+      process.stderr.write(check.stdout ?? "");
+      process.stderr.write(check.stderr ?? "");
       throw new Error("Validation failed; fix the reported problem before packaging.");
     }
   }
@@ -445,10 +447,9 @@ async function main() {
   }
   const summary = await buildCrx(options);
   if (summary.createdKey) {
-    console.log(`Generated a new signing key at ${summary.createdKey}. Keep it out of version control.`);
+    console.error(`Generated a new signing key at ${summary.createdKey}. Keep it out of version control.`);
   }
-  console.log(`Extension ID ${summary.id}`);
-  console.log(`Packed ${summary.files} files into ${summary.output} (${summary.bytes} bytes)`);
+  console.log(summary.id);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
