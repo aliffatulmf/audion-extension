@@ -1,6 +1,6 @@
+import { ERROR_MESSAGES as E } from "../core/error-messages.js";
 import { compileRules, setRuleMembership } from "../core/rule-matcher.js";
 import { parseWebUrl } from "../core/url-utils.js";
-import { ERROR_MESSAGES as E } from "../core/error-messages.js";
 import { createRuleStorage, RULE_STORAGE_KEY } from "../storage/rule-storage.js";
 import { createTabAudioIcon } from "./tab-audio-icon.js";
 import { createTabController } from "./tab-controller.js";
@@ -12,7 +12,9 @@ const workerId = crypto.randomUUID();
 let backgroundError = "";
 
 function reportFailure(message) {
-  if (message !== backgroundError) console.warn("Audion: " + message);
+  if (message !== backgroundError) {
+    console.warn(`Audion: ${message}`);
+  }
   backgroundError = message;
 }
 
@@ -111,29 +113,47 @@ function validEdit(message) {
 
 async function handleMessage(message) {
   switch (message?.type) {
-    case "inspect":
+    case "inspect": {
       return inspect(message.tabId);
+    }
 
-    case "stage-edit":
-      if (!validEdit(message)) throw new Error("Invalid staged edit.");
+    case "stage-edit": {
+      if (!validEdit(message)) {
+        throw new Error("Invalid staged edit.");
+      }
       return storage.stageEdit(message);
+    }
 
-    case "apply-staged-edit":
-      if (typeof message.editorId !== "string") throw new Error("Invalid editor ID.");
+    case "apply-staged-edit": {
+      if (typeof message.editorId !== "string") {
+        throw new TypeError("Invalid editor ID.");
+      }
       return storage.applyStagedEdit(message.editorId);
+    }
 
-    case "set-incognito-auto-mute":
-      if (typeof message.enabled !== "boolean") throw new Error("Invalid Incognito Auto-Mute preference.");
+    case "set-incognito-auto-mute": {
+      if (typeof message.enabled !== "boolean") {
+        throw new TypeError("Invalid Incognito Auto-Mute preference.");
+      }
       return { state: await storage.setIncognitoAutoMute(message.enabled) };
+    }
 
-    case "set-mute-all":
-      if (typeof message.enabled !== "boolean") throw new Error("Invalid Mute All Tabs preference.");
+    case "set-mute-all": {
+      if (typeof message.enabled !== "boolean") {
+        throw new TypeError("Invalid Mute All Tabs preference.");
+      }
       return { state: await storage.setMuteAll(message.enabled) };
+    }
 
     case "set-membership": {
       const { tabId, page, kind, enabled } = message;
-      if (!Number.isInteger(tabId) || typeof enabled !== "boolean" || (kind !== "hostname" && kind !== "url"))
+      if (
+        !Number.isInteger(tabId) ||
+        typeof enabled !== "boolean" ||
+        (kind !== "hostname" && kind !== "url")
+      ) {
         throw new Error("Invalid rule change.");
+      }
 
       let stale = false;
       const state = await storage.update(async (text) => {
@@ -148,19 +168,21 @@ async function handleMessage(message) {
       return { state, stale };
     }
 
-    case "resolve-draft":
+    case "resolve-draft": {
       if (
         typeof message.draftId !== "string" ||
         typeof message.draftText !== "string" ||
         typeof message.expectedText !== "string" ||
         typeof message.apply !== "boolean"
       ) {
-        throw new Error("Invalid draft action.");
+        throw new TypeError("Invalid draft action.");
       }
       return storage.resolveDraft(message);
+    }
 
-    default:
+    default: {
       throw new Error("Unknown request.");
+    }
   }
 }
 
@@ -169,7 +191,9 @@ async function initializeTabs() {
   void tabs.reconcileAll();
   try {
     const activeTabs = await chrome.tabs.query({ active: true });
-    for (const tab of activeTabs) void audioIcon.refresh(tab.id, tab);
+    for (const tab of activeTabs) {
+      void audioIcon.refresh(tab.id, tab);
+    }
   } catch {
     reportIconFailure();
   }
@@ -195,20 +219,24 @@ chrome.runtime.onInstalled.addListener(initializeTabs);
 chrome.runtime.onStartup.addListener(initializeTabs);
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !changes[RULE_STORAGE_KEY]) return;
+  if (area !== "local" || !changes[RULE_STORAGE_KEY]) {
+    return;
+  }
   void storage.refresh(changes[RULE_STORAGE_KEY].newValue).catch(() => {
     reportFailure(E.rulesRefreshFailed);
   });
 });
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (sender.id !== chrome.runtime.id || sender.url !== popupUrl) return false;
+  if (sender.id !== chrome.runtime.id || sender.url !== popupUrl) {
+    return false;
+  }
   void (async () => {
     try {
       respond({ ok: true, data: await handleMessage(message) });
     } catch {
       const error = message?.type === "inspect" ? E.popupLoadFailed : E.ruleSaveFailed;
-      console.warn("Audion: " + error);
+      console.warn(`Audion: ${error}`);
       respond({ ok: false, error });
     }
   })();

@@ -77,12 +77,16 @@ export function createRuleStorage(area, onPolicyChanged) {
   }) {
     const candidate = { ...state, text, drafts, incognitoAutoMute, muteAll };
     const diff = diffState(state, candidate);
-    if (!diff.changed && clearPendingEditor === undefined) return state;
+    if (!diff.changed && clearPendingEditor === undefined) {
+      return state;
+    }
 
     const next = diff.changed ? { ...candidate, revision: state.revision + 1 } : state;
     const values = {};
     let pending;
-    if (diff.changed) values[RULE_STORAGE_KEY] = next;
+    if (diff.changed) {
+      values[RULE_STORAGE_KEY] = next;
+    }
     if (clearPendingEditor !== undefined) {
       pending = await loadPending();
       delete pending[clearPendingEditor];
@@ -90,8 +94,12 @@ export function createRuleStorage(area, onPolicyChanged) {
     }
     await area.set(values);
     state = next;
-    if (clearPendingEditor !== undefined) stagedEdits.delete(clearPendingEditor);
-    if (diff.rules || diff.incognitoAutoMute || diff.muteAll) onPolicyChanged({ scope: diff.scope });
+    if (clearPendingEditor !== undefined) {
+      stagedEdits.delete(clearPendingEditor);
+    }
+    if (diff.rules || diff.incognitoAutoMute || diff.muteAll) {
+      onPolicyChanged({ scope: diff.scope });
+    }
     return state;
   }
 
@@ -100,7 +108,9 @@ export function createRuleStorage(area, onPolicyChanged) {
   }
 
   function isCurrentPolicy(text, incognitoAutoMute, muteAll) {
-    if (!state) return false;
+    if (!state) {
+      return false;
+    }
     const {
       rules,
       incognitoAutoMute: incognito,
@@ -117,20 +127,29 @@ export function createRuleStorage(area, onPolicyChanged) {
   function refresh(value) {
     return serialize(async () => {
       const announced = decode(value);
-      if (announced.revision === state.revision && !diffState(state, announced).changed) return;
+      if (announced.revision === state.revision && !diffState(state, announced).changed) {
+        return;
+      }
 
       const latest = await load();
       const diff = diffState(state, latest);
-      if (latest.revision > state.revision) state = latest;
-      else if (diff.changed) state = { ...latest, revision: state.revision + 1 };
-      if (diff.rules || diff.incognitoAutoMute || diff.muteAll) onPolicyChanged({ scope: diff.scope });
+      if (latest.revision > state.revision) {
+        state = latest;
+      } else if (diff.changed) {
+        state = { ...latest, revision: state.revision + 1 };
+      }
+      if (diff.rules || diff.incognitoAutoMute || diff.muteAll) {
+        onPolicyChanged({ scope: diff.scope });
+      }
     });
   }
 
   function stageEdit({ editorId, sequence, base, fallbackBase, text }) {
     return serialize(async () => {
       const previous = lastSequence.get(editorId) ?? 0;
-      if (sequence <= previous) return { staged: false };
+      if (sequence <= previous) {
+        return { staged: false };
+      }
 
       const staged = stagedEdits.get(editorId);
       const pending = await loadPending();
@@ -151,7 +170,9 @@ export function createRuleStorage(area, onPolicyChanged) {
   function applyStagedEdit(editorId) {
     return serialize(async () => {
       const staged = stagedEdits.get(editorId) ?? (await loadPending())[editorId];
-      if (!staged) return { applied: false, state };
+      if (!staged) {
+        return { applied: false, state };
+      }
       stagedEdits.set(editorId, staged);
       lastSequence.set(editorId, Math.max(lastSequence.get(editorId) ?? 0, staged.sequence));
 

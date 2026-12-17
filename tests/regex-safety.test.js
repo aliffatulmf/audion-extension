@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+
 import { MAX_REGEX_PATTERN_LENGTH, regexSafetyIssue } from "../extension/core/regex-safety.js";
 import { parseRules } from "../extension/core/rule-parser.js";
 
 const TYPES = "Regex safety checks require the pattern and its flags as strings.";
-const LENGTH = "Regex patterns are limited to " + MAX_REGEX_PATTERN_LENGTH + " characters.";
+const LENGTH = `Regex patterns are limited to ${MAX_REGEX_PATTERN_LENGTH} characters.`;
 const FLAGS = "This regex uses flags outside the supported safety limits.";
 const SYNTAX = "This regex group syntax is outside the supported safety limits.";
 const UNCLOSED = "This regex closes a group that was never opened.";
@@ -132,7 +133,7 @@ describe("regex safety input guards", () => {
   });
 
   it("caps the pattern length at the limit and one past it", () => {
-    assert.equal(regexSafetyIssue("^a{" + "0".repeat(MAX_REGEX_PATTERN_LENGTH - 8) + "}$", ""), null);
+    assert.equal(regexSafetyIssue(`^a{${"0".repeat(MAX_REGEX_PATTERN_LENGTH - 8)}}$`, ""), null);
     assert.equal(regexSafetyIssue("a".repeat(MAX_REGEX_PATTERN_LENGTH), ""), null);
     assert.equal(regexSafetyIssue("a".repeat(MAX_REGEX_PATTERN_LENGTH + 1), ""), LENGTH);
   });
@@ -173,7 +174,7 @@ describe("regex safety accept set", () => {
 describe("regex safety reject set", () => {
   it("reports the documented reason for each unsafe pattern", () => {
     for (const [pattern, flags, message] of REJECTED) {
-      assert.equal(regexSafetyIssue(pattern, flags), message, pattern + " with /" + flags);
+      assert.equal(regexSafetyIssue(pattern, flags), message, `${pattern} with /${flags}`);
     }
   });
 });
@@ -188,11 +189,11 @@ describe("regex safety repetition arithmetic", () => {
 
   it("keeps a saturated accumulator above every ceiling", () => {
     const siblings = (count) => new Array(count).fill("a{1,64}").join("");
-    assert.equal(regexSafetyIssue("^" + siblings(1) + "$", ""), null);
-    assert.equal(regexSafetyIssue("^" + siblings(2) + "$", ""), CHOICES);
-    assert.equal(regexSafetyIssue("^" + siblings(3) + "$", ""), CHOICES);
-    assert.equal(regexSafetyIssue("^" + siblings(20) + "$", ""), CHOICES);
-    assert.equal(regexSafetyIssue("^" + "()".repeat(120) + "$", ""), null);
+    assert.equal(regexSafetyIssue(`^${siblings(1)}$`, ""), null);
+    assert.equal(regexSafetyIssue(`^${siblings(2)}$`, ""), CHOICES);
+    assert.equal(regexSafetyIssue(`^${siblings(3)}$`, ""), CHOICES);
+    assert.equal(regexSafetyIssue(`^${siblings(20)}$`, ""), CHOICES);
+    assert.equal(regexSafetyIssue(`^${"()".repeat(120)}$`, ""), null);
   });
 
   it("refuses a reversed range instead of letting it deflate the count", () => {
@@ -255,7 +256,7 @@ describe("regex safety in the rule parser", () => {
     assert.equal(lines.length, 1);
     assert.equal(lines[0].kind, "regex");
 
-    const long = "/" + "a".repeat(MAX_REGEX_PATTERN_LENGTH + 1) + "/";
+    const long = `/${"a".repeat(MAX_REGEX_PATTERN_LENGTH + 1)}/`;
     assert.equal(parseRules(long).issues[0].message, LENGTH);
   });
 });

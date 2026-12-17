@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+
 import { createTabEvents } from "../extension/background/tab-events.js";
 
 const EXTENSION_ID = "audion-test";

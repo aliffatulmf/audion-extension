@@ -8,7 +8,7 @@ function iconPath(status) {
     Object.fromEntries(
       TAB_ICON_SIZES.map((size) => [
         size,
-        new URL("../assets/icons/" + status + "-" + size + ".png", import.meta.url).href,
+        new URL(`../assets/icons/${status}-${size}.png`, import.meta.url).href,
       ])
     )
   );
@@ -21,7 +21,9 @@ export function createTabAudioIcon(tabs, action, reportFailure) {
   const shownTitles = new Map();
 
   function refresh(tabId, knownTab) {
-    if (!Number.isInteger(tabId) || tabId < 0) return;
+    if (!Number.isInteger(tabId) || tabId < 0) {
+      return;
+    }
 
     const previous = pending.get(tabId);
     const update = (async () => {
@@ -29,24 +31,41 @@ export function createTabAudioIcon(tabs, action, reportFailure) {
       const latest = () => pending.get(tabId) === update;
 
       try {
-        if (!latest()) return;
+        if (!latest()) {
+          return;
+        }
 
         const tab = knownTab ?? (await tabs.get(tabId));
         const muted = tab?.mutedInfo?.muted;
-        if (typeof muted !== "boolean" || !latest()) return;
+        if (typeof muted !== "boolean" || !latest()) {
+          return;
+        }
 
-        await action.setIcon({ tabId, path: muted ? ICON_PATHS.muted : ICON_PATHS.unmuted });
-        if (!latest()) return;
+        await action.setIcon({
+          tabId,
+          path: muted ? ICON_PATHS.muted : ICON_PATHS.unmuted,
+        });
+        if (!latest()) {
+          return;
+        }
 
         const title = muted ? MUTED_TITLE : UNMUTED_TITLE;
-        if (shownTitles.get(tabId) === title) return;
+        if (shownTitles.get(tabId) === title) {
+          return;
+        }
 
         await action.setTitle({ tabId, title });
-        if (latest()) shownTitles.set(tabId, title);
+        if (latest()) {
+          shownTitles.set(tabId, title);
+        }
       } catch {
-        if (latest()) reportFailure();
+        if (latest()) {
+          reportFailure();
+        }
       } finally {
-        if (latest()) pending.delete(tabId);
+        if (latest()) {
+          pending.delete(tabId);
+        }
       }
     })();
 

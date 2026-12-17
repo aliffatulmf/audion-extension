@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+
 import { actionLabels } from "../extension/popup/labels.js";
 
 describe("popup actions", () => {
@@ -14,6 +15,9 @@ describe("popup actions", () => {
   });
 
   it("falls back to mute labels without a tab", () => {
-    assert.deepEqual(actionLabels(), { hostname: "Mute Domain", url: "Mute URL" });
+    assert.deepEqual(actionLabels(), {
+      hostname: "Mute Domain",
+      url: "Mute URL",
+    });
   });
 });

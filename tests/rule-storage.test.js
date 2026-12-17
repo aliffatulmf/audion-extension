@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+
 import { setRuleMembership } from "../extension/core/rule-matcher.js";
 import { parseWebUrl } from "../extension/core/url-utils.js";
 import { editTextareaText, mergeRuleText } from "../extension/storage/rule-edits.js";
@@ -75,7 +76,7 @@ describe("normal and private edits", () => {
 
     await storage.stageEdit(edit("private", 2, base, "three.test\nbeta.test"));
     const conflict = await storage.applyStagedEdit("private");
-    assert(conflict.conflict);
+    assert.ok(conflict.conflict);
     await storage.stageEdit(edit("private", 3, "three.test\nbeta.test", "four.test\nbeta.test"));
     await storage.applyStagedEdit("private");
     const restarted = createRuleStorage(area, () => {});
@@ -86,7 +87,7 @@ describe("normal and private edits", () => {
       draftText: "four.test\nbeta.test",
       apply: true,
     };
-    assert((await restarted.resolveDraft({ ...draft, expectedText: base })).stale);
+    assert.ok((await restarted.resolveDraft({ ...draft, expectedText: base })).stale);
     assert.equal(
       (await restarted.resolveDraft({ ...draft, expectedText: disk().text })).state.text,
       "four.test\nbeta.test"
@@ -122,13 +123,13 @@ describe("incognito auto-mute", () => {
     const rules = storage.update(() => "new.test");
     await saving.promise;
     assert.equal(disk().incognitoAutoMute, undefined);
-    assert(storage.isCurrentPolicy("old.test", true, false));
+    assert.ok(storage.isCurrentPolicy("old.test", true, false));
     release.resolve();
     assert.equal((await preference).incognitoAutoMute, false);
     await rules;
     const restarted = createRuleStorage(area, () => {});
     assert.equal((await restarted.read()).text, "new.test");
-    assert(restarted.isCurrentPolicy("new.test", false, false));
+    assert.ok(restarted.isCurrentPolicy("new.test", false, false));
   });
 });
 
@@ -147,7 +148,7 @@ describe("mute all tabs", () => {
     assert.equal((await storage.read()).muteAll, true);
     await storage.setMuteAll(true);
     assert.equal((await storage.read()).incognitoAutoMute, false);
-    assert(storage.isCurrentPolicy("old.test", false, true));
+    assert.ok(storage.isCurrentPolicy("old.test", false, true));
   });
 });
 
@@ -225,7 +226,7 @@ describe("staged edits", () => {
   it("persists without touching active rules", async () => {
     const base = "alpha.test";
     const { storage, area, disk, pending } = fixture(base);
-    const staged = await storage.stageEdit(edit("popup", 1, base, base + "\nbeta.test"));
+    const staged = await storage.stageEdit(edit("popup", 1, base, `${base}\nbeta.test`));
     assert.deepEqual(staged, { staged: true });
     assert.equal(disk().text, base);
     assert.deepEqual(pending(), {
@@ -234,18 +235,18 @@ describe("staged edits", () => {
         base,
         fallbackBase: base,
         contiguous: true,
-        text: base + "\nbeta.test",
+        text: `${base}\nbeta.test`,
       },
     });
 
     const applied = await storage.applyStagedEdit("popup");
     assert.equal(applied.applied, true);
     assert.equal(applied.conflict, false);
-    assert.equal(disk().text, base + "\nbeta.test");
+    assert.equal(disk().text, `${base}\nbeta.test`);
     assert.deepEqual(pending(), {});
 
     const restarted = createRuleStorage(area, () => {});
-    assert.equal((await restarted.read()).text, base + "\nbeta.test");
+    assert.equal((await restarted.read()).text, `${base}\nbeta.test`);
   });
 });
 
@@ -253,12 +254,12 @@ describe("replaced staged edit", () => {
   it("saves only the newest text", async () => {
     const base = "alpha.test";
     const { storage, disk, pending } = fixture(base);
-    await storage.stageEdit(edit("popup", 1, base, base + "\nb"));
-    await storage.stageEdit(edit("popup", 2, base + "\nb", base + "\nbc"));
+    await storage.stageEdit(edit("popup", 1, base, `${base}\nb`));
+    await storage.stageEdit(edit("popup", 2, `${base}\nb`, `${base}\nbc`));
     assert.equal(pending().popup.sequence, 2);
-    assert.equal(pending().popup.text, base + "\nbc");
+    assert.equal(pending().popup.text, `${base}\nbc`);
     await storage.applyStagedEdit("popup");
-    assert.equal(disk().text, base + "\nbc");
+    assert.equal(disk().text, `${base}\nbc`);
     assert.deepEqual(pending(), {});
   });
 });
@@ -267,7 +268,7 @@ describe("out-of-order staged edit", () => {
   it("is ignored", async () => {
     const base = "alpha.test";
     const { storage, pending } = fixture(base);
-    await storage.stageEdit(edit("popup", 2, base, base + "\nb"));
+    await storage.stageEdit(edit("popup", 2, base, `${base}\nb`));
     assert.deepEqual(await storage.stageEdit(edit("popup", 1, base, "x")), {
       staged: false,
     });
@@ -284,26 +285,26 @@ describe("staged edit continuity", () => {
   it("marks a skipped sequence noncontiguous", async () => {
     const base = "alpha.test";
     const { storage, pending } = fixture(base);
-    await storage.stageEdit(edit("popup", 1, base, base + "\nb"));
+    await storage.stageEdit(edit("popup", 1, base, `${base}\nb`));
     assert.equal(pending().popup.contiguous, true, "Consecutive stages stay contiguous");
-    await storage.stageEdit(edit("popup", 3, base + "\nb", base + "\nbc"));
+    await storage.stageEdit(edit("popup", 3, `${base}\nb`, `${base}\nbc`));
     assert.equal(pending().popup.contiguous, false, "Sequence 2 never landed, so its keystroke is lost");
   });
 
   it("stays noncontiguous for the burst", async () => {
     const base = "alpha.test";
     const { storage, pending } = fixture(base);
-    await storage.stageEdit(edit("popup", 2, base, base + "\nb"));
+    await storage.stageEdit(edit("popup", 2, base, `${base}\nb`));
     assert.equal(pending().popup.contiguous, false, "A first stage that skips sequence 1 is not contiguous");
-    await storage.stageEdit(edit("popup", 3, base + "\nb", base + "\nbc"));
+    await storage.stageEdit(edit("popup", 3, `${base}\nb`, `${base}\nbc`));
     assert.equal(pending().popup.contiguous, false, "A later consecutive stage cannot restore continuity");
   });
 
   it("keeps the durable fallback base", async () => {
     const base = "alpha.test";
     const { storage, pending } = fixture(base);
-    await storage.stageEdit(edit("popup", 1, base, base + "\nb"));
-    await storage.stageEdit(edit("popup", 3, base + "\nb", base + "\nbc", "stale.test"));
+    await storage.stageEdit(edit("popup", 1, base, `${base}\nb`));
+    await storage.stageEdit(edit("popup", 3, `${base}\nb`, `${base}\nbc`, "stale.test"));
     assert.equal(pending().popup.base, base, "The merge base stays the text the editor first saw");
     assert.equal(pending().popup.fallbackBase, base, "The fallback stays the durably stored text");
   });
@@ -313,12 +314,12 @@ describe("staged edit recovery", () => {
   it("applies after restart, no editor open", async () => {
     const base = "alpha.test";
     const { area, storage, disk, pending } = fixture(base);
-    await storage.stageEdit(edit("popup", 1, base, base + "\nbeta.test"));
+    await storage.stageEdit(edit("popup", 1, base, `${base}\nbeta.test`));
     const restarted = createRuleStorage(area, () => {});
     assert.deepEqual(await restarted.recoverStagedEdits(), ["popup"]);
     const applied = await restarted.applyStagedEdit("popup");
     assert.equal(applied.applied, true);
-    assert.equal(disk().text, base + "\nbeta.test");
+    assert.equal(disk().text, `${base}\nbeta.test`);
     assert.deepEqual(pending(), {});
   });
 });

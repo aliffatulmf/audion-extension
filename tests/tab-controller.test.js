@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+
 import { createTabController, desiredMute } from "../extension/background/tab-controller.js";
 import { compileRules } from "../extension/core/rule-matcher.js";
 
@@ -79,9 +80,11 @@ function setup() {
   const calls = [];
   const errors = [];
   const api = {
-    query: async () => Array.from(records.values()),
+    query: async () => [...records.values()],
     get: async (id) => {
-      if (!records.has(id)) throw new Error("No tab with id: " + id);
+      if (!records.has(id)) {
+        throw new Error(`No tab with id: ${id}`);
+      }
       return structuredClone(records.get(id));
     },
     update: async (id, { muted }) => {
@@ -91,7 +94,11 @@ function setup() {
       return structuredClone(tab);
     },
   };
-  let policy = { rules: compileRules("quiet.test"), incognitoAutoMute: false, muteAll: false };
+  let policy = {
+    rules: compileRules("quiet.test"),
+    incognitoAutoMute: false,
+    muteAll: false,
+  };
   const controller = createTabController(
     api,
     extensionId,
@@ -231,6 +238,6 @@ describe("browser failures", () => {
     };
     await controller.reconcileTab(2);
     assert.equal(errors.length, 1);
-    assert(!errors[0].includes("private.example"));
+    assert.ok(!errors[0].includes("private.example"));
   });
 });

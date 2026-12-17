@@ -1,6 +1,8 @@
 export function textEdit(before, after) {
   let start = 0;
-  while (start < before.length && start < after.length && before[start] === after[start]) start += 1;
+  while (start < before.length && start < after.length && before[start] === after[start]) {
+    start += 1;
+  }
 
   let end = before.length;
   let afterEnd = after.length;
@@ -16,13 +18,21 @@ function applyTextEdit(text, { start, end, insert }) {
 }
 
 export function mergeRuleText(base, current, proposed) {
-  if (base === current || proposed === current) return proposed;
-  if (base === proposed) return current;
+  if (base === current || proposed === current) {
+    return proposed;
+  }
+  if (base === proposed) {
+    return current;
+  }
 
   const local = textEdit(base, proposed);
   const remote = textEdit(base, current);
-  if (local.start === remote.start) return null;
-  if (local.end <= remote.start) return applyTextEdit(current, local);
+  if (local.start === remote.start) {
+    return null;
+  }
+  if (local.end <= remote.start) {
+    return applyTextEdit(current, local);
+  }
   if (remote.end <= local.start) {
     const offset = remote.insert.length - (remote.end - remote.start);
     return applyTextEdit(current, {
@@ -35,8 +45,10 @@ export function mergeRuleText(base, current, proposed) {
 }
 
 export function editTextareaText(stored, shown) {
-  if (!stored.includes("\r")) return shown;
-  const normalized = stored.replace(/\r\n|\r/gu, "\n");
+  if (!stored.includes("\r")) {
+    return shown;
+  }
+  const normalized = stored.replaceAll(/\r\n|\r/gu, "\n");
   const edit = textEdit(normalized, shown);
   const boundaries = [0];
   for (let index = 0; index < stored.length;) {
@@ -50,10 +62,16 @@ export function editTextareaText(stored, shown) {
   const left = stored[start - 1];
   const right = stored[end];
   if (insert === "") {
-    if (left === "\r" && right === "\n") insert = "\n";
+    if (left === "\r" && right === "\n") {
+      insert = "\n";
+    }
   } else {
-    if (left === "\r" && insert.startsWith("\n")) insert = "\r" + insert;
-    if (right === "\n" && insert.endsWith("\r")) insert += "\n";
+    if (left === "\r" && insert.startsWith("\n")) {
+      insert = `\r${insert}`;
+    }
+    if (right === "\n" && insert.endsWith("\r")) {
+      insert += "\n";
+    }
   }
   return applyTextEdit(stored, { start, end, insert });
 }

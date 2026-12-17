@@ -1,7 +1,8 @@
+import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import assert from "node:assert/strict";
+
 import { TAB_ICON_SIZES } from "../extension/background/tab-audio-icon.js";
 
 const root = resolve(import.meta.dirname, "..");
@@ -23,7 +24,7 @@ const UNSUPPORTED_MANIFEST_FIELDS = [
 const LABEL_ATTRIBUTES = ["aria-describedby", "aria-labelledby"];
 
 async function readJson(path) {
-  return JSON.parse(await readFile(path, "utf8"));
+  return JSON.parse(await readFile(path, "utf-8"));
 }
 
 function extensionRelativeName(path) {
@@ -50,8 +51,8 @@ async function resolveExtensionAsset(from, target, suffix) {
   const insideExtension = relative(extension, path);
   const escapes =
     isAbsolute(insideExtension) || insideExtension === ".." || insideExtension.startsWith(`..${sep}`);
-  assert(!isAbsolute(target) && !escapes, `Extension asset escapes extension/: ${target}`);
-  assert(path.endsWith(suffix) && (await stat(path)).isFile(), `Invalid extension file ${target}`);
+  assert.ok(!isAbsolute(target) && !escapes, `Extension asset escapes extension/: ${target}`);
+  assert.ok(path.endsWith(suffix) && (await stat(path)).isFile(), `Invalid extension file ${target}`);
   return path;
 }
 
@@ -61,18 +62,18 @@ async function assertBackgroundWorker(manifest) {
 
 async function assertPopupWiring(manifest) {
   const popupPath = await resolveExtensionAsset(extension, manifest.action?.default_popup, ".html");
-  const markup = await readFile(popupPath, "utf8");
+  const markup = await readFile(popupPath, "utf-8");
 
   const scriptTag = markup.match(/<script\s+src="([^"]+)"\s+type="module"\s*>\s*<\/script>/u);
   const stylesheetTag = markup.match(/<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?>/u);
-  assert(scriptTag && stylesheetTag, "Missing popup module or stylesheet");
+  assert.ok(scriptTag && stylesheetTag, "Missing popup module or stylesheet");
 
   const scriptPath = await resolveExtensionAsset(dirname(popupPath), scriptTag[1], ".js");
   await resolveExtensionAsset(dirname(popupPath), stylesheetTag[1], ".css");
 
   assertLabelReferencesExist({
     markup,
-    scriptSource: await readFile(scriptPath, "utf8"),
+    scriptSource: await readFile(scriptPath, "utf-8"),
     markupName: extensionRelativeName(popupPath),
     scriptName: extensionRelativeName(scriptPath),
   });
@@ -85,7 +86,7 @@ function assertLabelReferencesExist({ markup, scriptSource, markupName, scriptNa
     for (const [, expression] of scriptSource.matchAll(usage)) {
       for (const [, idList] of expression.matchAll(/"([^"]+)"/gu)) {
         for (const id of idList.split(/\s+/u)) {
-          assert(
+          assert.ok(
             markupIds.has(id),
             `${scriptName} points ${attribute} at #${id}, which ${markupName} does not define`
           );
@@ -115,9 +116,14 @@ async function assertIconAssets(manifest) {
 async function javascriptFiles() {
   const files = [];
   for (const directory of CHECKED_DIRECTORIES) {
-    const entries = await readdir(directory, { recursive: true, withFileTypes: true });
+    const entries = await readdir(directory, {
+      recursive: true,
+      withFileTypes: true,
+    });
     for (const entry of entries) {
-      if (entry.isFile() && entry.name.endsWith(".js")) files.push(resolve(entry.parentPath, entry.name));
+      if (entry.isFile() && entry.name.endsWith(".js")) {
+        files.push(resolve(entry.parentPath, entry.name));
+      }
     }
   }
   return files;
@@ -125,9 +131,15 @@ async function javascriptFiles() {
 
 async function assertJavaScriptSyntax() {
   for (const path of await javascriptFiles()) {
-    const syntax = spawnSync(process.execPath, ["--check", path], { stdio: "inherit" });
-    if (syntax.error) throw syntax.error;
-    if (syntax.status !== 0) process.exit(syntax.status ?? 1);
+    const syntax = spawnSync(process.execPath, ["--check", path], {
+      stdio: "inherit",
+    });
+    if (syntax.error) {
+      throw syntax.error;
+    }
+    if (syntax.status !== 0) {
+      process.exit(syntax.status ?? 1);
+    }
   }
 }
 

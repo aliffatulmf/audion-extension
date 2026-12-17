@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { compileRules, setRuleMembership } from "../extension/core/rule-matcher.js";
+
 import { MAX_REGEX_URL_LENGTH } from "../extension/core/regex-safety.js";
+import { compileRules, setRuleMembership } from "../extension/core/rule-matcher.js";
 import { parseRules } from "../extension/core/rule-parser.js";
 import {
   DISPLAY_URL_MAX_LENGTH,
@@ -54,7 +55,7 @@ describe("hostname rules", () => {
 describe("exact URL matching", () => {
   it("matches case, query, fragment, port", () => {
     const absolute = "HTTPS://EXAMPLE.COM:443/a/../Path?q=A#Top";
-    assert(matches(absolute, "https://example.com/Path?q=A#Top"));
+    assert.ok(matches(absolute, "https://example.com/Path?q=A#Top"));
     for (const url of [
       "http://example.com/Path?q=A#Top",
       "https://example.com/path?q=A#Top",
@@ -64,15 +65,15 @@ describe("exact URL matching", () => {
       "https://example.com:444/Path?q=A#Top",
       "https://example.com/Path/?q=A#Top",
     ]) {
-      assert(!matches(absolute, url), url);
+      assert.ok(!matches(absolute, url), url);
     }
-    assert(matches("bücher.example:80/api", "http://xn--bcher-kva.example/api"));
-    assert(matches("bücher.example:80/api", "https://xn--bcher-kva.example:80/api"));
-    assert(!matches("bücher.example:80/api", "https://bücher.example/api"));
-    assert(matches("example.com?yes#here", "https://example.com/?yes#here"));
+    assert.ok(matches("bücher.example:80/api", "http://xn--bcher-kva.example/api"));
+    assert.ok(matches("bücher.example:80/api", "https://xn--bcher-kva.example:80/api"));
+    assert.ok(!matches("bücher.example:80/api", "https://bücher.example/api"));
+    assert.ok(matches("example.com?yes#here", "https://example.com/?yes#here"));
     const redirect = "example.com/redirect?next=https://other.test/path";
-    assert(matches(redirect, "http://" + redirect));
-    assert(matches(redirect, "https://" + redirect));
+    assert.ok(matches(redirect, `http://${redirect}`));
+    assert.ok(matches(redirect, `https://${redirect}`));
   });
 });
 
@@ -89,14 +90,14 @@ describe("invalid rules", () => {
       issues.map(({ line }) => line),
       [5, 6, 7, 8, 9]
     );
-    assert(matches(text, "https://example.com"));
-    assert(!matches("", "https://example.com"));
+    assert.ok(matches(text, "https://example.com"));
+    assert.ok(!matches("", "https://example.com"));
   });
 });
 
 describe("issue list bounds", () => {
   it("caps reported issues", () => {
-    const { issues, issueCount } = parseRules("bad host\n".repeat(500) + "good.test");
+    const { issues, issueCount } = parseRules(`${"bad host\n".repeat(500)}good.test`);
     assert.equal(issueCount, 500);
     assert.equal(issues.length, 100);
     assert.equal(issues.at(-1).line, 100);
@@ -106,14 +107,16 @@ describe("issue list bounds", () => {
 describe("regex state", () => {
   it("matches the whole URL, resets g and y", () => {
     for (const flag of ["g", "y", "gi", "gy"]) {
-      const rules = compileRules("/^https?:\\/\\/.*\\.example\\.com\\/Path\\?q=1#top/" + flag);
+      const rules = compileRules(`/^https?:\\/\\/.*\\.example\\.com\\/Path\\?q=1#top/${flag}`);
       const url = parseWebUrl("https://sub.example.com/Path?q=1#top");
       assert.equal(rules.issues.length, 0);
-      for (let i = 0; i < 3; i += 1) assert(rules.matches(url));
-      assert(!rules.matches(parseWebUrl("https://sub.example.com/Path?q=1")));
+      for (let i = 0; i < 3; i += 1) {
+        assert.ok(rules.matches(url));
+      }
+      assert.ok(!rules.matches(parseWebUrl("https://sub.example.com/Path?q=1")));
     }
-    assert(matches("/^https?:\\/\\/example\\.com\\/(?=Path)/", "https://example.com/Path"));
-    assert(!matches("/^example\\.com/", "https://example.com/"));
+    assert.ok(matches("/^https?:\\/\\/example\\.com\\/(?=Path)/", "https://example.com/Path"));
+    assert.ok(!matches("/^example\\.com/", "https://example.com/"));
   });
 });
 
@@ -136,12 +139,12 @@ describe("high-risk regex", () => {
       rules.issues.map(({ line }) => line),
       [1, 2, 3, 4, 5, 6, 7, 8]
     );
-    assert(rules.matches(parseWebUrl("http://example.com")));
-    assert(rules.matches(parseWebUrl("http://other.test/Path")));
-    const long = parseWebUrl("http://other.test/path/" + "a".repeat(MAX_REGEX_URL_LENGTH));
-    assert(!rules.matches(long));
-    assert(matches(long.href, long.href));
-    const limit = compileRules(Array.from({ length: 33 }, (_, index) => "/rule" + index + "/").join("\n"));
+    assert.ok(rules.matches(parseWebUrl("http://example.com")));
+    assert.ok(rules.matches(parseWebUrl("http://other.test/Path")));
+    const long = parseWebUrl(`http://other.test/path/${"a".repeat(MAX_REGEX_URL_LENGTH)}`);
+    assert.ok(!rules.matches(long));
+    assert.ok(matches(long.href, long.href));
+    const limit = compileRules(Array.from({ length: 33 }, (_, index) => `/rule${index}/`).join("\n"));
     assert.deepEqual(
       limit.issues.map(({ line }) => line),
       [33]
@@ -158,8 +161,8 @@ describe("displayed URL", () => {
     const long = `https://example.com/${"a".repeat(400)}?q=${"b".repeat(100)}`;
     const shown = truncateUrlForDisplay(long);
     assert.equal(shown.length, DISPLAY_URL_MAX_LENGTH);
-    assert(shown.endsWith("…"));
-    assert(long.startsWith(shown.slice(0, -1)));
+    assert.ok(shown.endsWith("…"));
+    assert.ok(long.startsWith(shown.slice(0, -1)));
     assert.equal(truncateUrlForDisplay(long, 10).length, 10);
   });
 
@@ -167,7 +170,7 @@ describe("displayed URL", () => {
     const shown = truncateUrlForDisplay(`https://example.com/${"😀".repeat(80)}`, 40);
     assert.equal(shown.length, 39);
     assert.equal(shown.at(-1), "…");
-    assert(!/[\uD800-\uDBFF]$/u.test(shown.slice(0, -1)));
+    assert.ok(!/[\uD800-\uDBFF]$/u.test(shown.slice(0, -1)));
   });
 });
 
@@ -183,18 +186,18 @@ describe("membership", () => {
     });
     const removed = setRuleMembership(text, "url", url, false);
     assert.equal(removed, " # Keep  \r\nexample.com\r\n");
-    assert(compileRules(removed).matches(url));
-    assert(!compileRules(removed).membership(parseWebUrl("http://shop.example.com/a?x=1#hi")).url);
+    assert.ok(compileRules(removed).matches(url));
+    assert.ok(!compileRules(removed).membership(parseWebUrl("http://shop.example.com/a?x=1#hi")).url);
     assert.equal(setRuleMembership(text, "url", url, true), text);
     const added = setRuleMembership(text, "hostname", url, true);
-    assert(added.endsWith("\r\nshop.example.com"));
+    assert.ok(added.endsWith("\r\nshop.example.com"));
     assert.equal(setRuleMembership(added, "hostname", url, false), text);
   });
 
   it("edits the given text, not a stale compile", () => {
     const url = parseWebUrl("https://alpha.test/path");
     const base = "alpha.test\nbeta.test";
-    assert.equal(setRuleMembership(base + "\ngamma.test", "hostname", url, false), "beta.test\ngamma.test");
+    assert.equal(setRuleMembership(`${base}\ngamma.test`, "hostname", url, false), "beta.test\ngamma.test");
     assert.equal(setRuleMembership("", "url", url, true), "https://alpha.test/path");
     assert.equal(setRuleMembership(base, "hostname", null, true), base);
     assert.equal(setRuleMembership(base, "url", undefined, false), base);

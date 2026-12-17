@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+
 import { createTabAudioIcon, TAB_ICON_SIZES } from "../extension/background/tab-audio-icon.js";
 import { createTabController } from "../extension/background/tab-controller.js";
 import { compileRules } from "../extension/core/rule-matcher.js";
@@ -9,7 +10,12 @@ const extensionId = "audion";
 function harness({ tabCount = 20, rules = "unmatched.test", muted = false } = {}) {
   const records = new Map();
   for (let id = 1; id <= tabCount; id += 1) {
-    records.set(id, { id, url: "https://quiet.test/", active: id === 1, mutedInfo: { muted } });
+    records.set(id, {
+      id,
+      url: "https://quiet.test/",
+      active: id === 1,
+      mutedInfo: { muted },
+    });
   }
 
   const calls = { query: 0, get: 0, update: 0, setIcon: 0, setTitle: 0 };
@@ -18,25 +24,33 @@ function harness({ tabCount = 20, rules = "unmatched.test", muted = false } = {}
   const failures = [];
   const updates = [];
   const pending = [];
-  let policy = { rules: compileRules(rules), incognitoAutoMute: false, muteAll: false };
+  let policy = {
+    rules: compileRules(rules),
+    incognitoAutoMute: false,
+    muteAll: false,
+  };
 
   const tabs = {
     onUpdated: { addListener: (handler) => updates.push(handler) },
     async query() {
       calls.query += 1;
-      return structuredClone(Array.from(records.values()));
+      return structuredClone([...records.values()]);
     },
     async get(id) {
       calls.get += 1;
       const tab = records.get(id);
-      if (!tab) throw new Error("No tab with id: " + id);
+      if (!tab) {
+        throw new Error(`No tab with id: ${id}`);
+      }
       return structuredClone(tab);
     },
     async update(id, { muted: next }) {
       calls.update += 1;
       const tab = records.get(id);
       tab.mutedInfo = { muted: next, reason: "extension", extensionId };
-      for (const handler of updates) handler(id, { mutedInfo: tab.mutedInfo }, structuredClone(tab));
+      for (const handler of updates) {
+        handler(id, { mutedInfo: tab.mutedInfo }, structuredClone(tab));
+      }
       return structuredClone(tab);
     },
   };
@@ -63,11 +77,15 @@ function harness({ tabCount = 20, rules = "unmatched.test", muted = false } = {}
   const icon = createTabAudioIcon(tabs, action, () => failures.push("icon"));
 
   tabs.onUpdated.addListener((id, changes, tab) => {
-    if (changes.mutedInfo) pending.push(icon.refresh(id, tab));
+    if (changes.mutedInfo) {
+      pending.push(icon.refresh(id, tab));
+    }
   });
 
   async function settle() {
-    for (let pass = 0; pass < 20 && pending.length; pass += 1) await Promise.all(pending.splice(0));
+    for (let pass = 0; pass < 20 && pending.length; pass += 1) {
+      await Promise.all(pending.splice(0));
+    }
   }
 
   return {
@@ -110,13 +128,18 @@ describe("toolbar icon call budget", () => {
   it("rewrites the tooltip only on change", async () => {
     const { icon, records, calls } = harness({ tabCount: 1, muted: true });
     const tab = records.get(1);
-    for (let pass = 0; pass < 3; pass += 1) await icon.refresh(1, tab);
+    for (let pass = 0; pass < 3; pass += 1) {
+      await icon.refresh(1, tab);
+    }
     assert.equal(calls.setTitle, 1, "An unchanged tooltip is not rewritten");
     assert.equal(calls.setIcon, 3, "The icon still follows the tab state");
   });
 
   it("rewrites the tooltip on a mute flip", async () => {
-    const { icon, records, calls, titles } = harness({ tabCount: 1, muted: true });
+    const { icon, records, calls, titles } = harness({
+      tabCount: 1,
+      muted: true,
+    });
     const tab = records.get(1);
     await icon.refresh(1, tab);
     tab.mutedInfo = { muted: false };
@@ -139,20 +162,25 @@ describe("tab reconcile call budget", () => {
   });
 
   it("keeps a mute all burst in budget", async () => {
-    const { controller, calls, setMuteAll, settle, total } = harness({ tabCount: 20 });
+    const { controller, calls, setMuteAll, settle, total } = harness({
+      tabCount: 20,
+    });
     setMuteAll(true);
     await controller.reconcileAll();
     await settle();
     assert.equal(calls.update, 20, "Mute all writes each tab once");
     assert.equal(calls.get, 20, "The icon reuses the tab each write returned");
-    assert(
+    assert.ok(
       total() <= 20 * CALLS_PER_TAB + 1,
-      "Mute all spent " + (total() / 20).toFixed(2) + " calls per tab, budget is " + CALLS_PER_TAB
+      `Mute all spent ${(total() / 20).toFixed(2)} calls per tab, budget is ${CALLS_PER_TAB}`
     );
   });
 
   it("skips an already matching tab", async () => {
-    const { controller, calls } = harness({ tabCount: 20, rules: "quiet.test" });
+    const { controller, calls } = harness({
+      tabCount: 20,
+      rules: "quiet.test",
+    });
     await controller.reconcileAll();
     assert.equal(calls.update, 20, "The first pass applies the rule");
     calls.update = 0;

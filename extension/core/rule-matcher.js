@@ -9,20 +9,36 @@ export function compileRules(text) {
   const regexes = new Map();
 
   for (const rule of lines) {
-    if (rule.kind === "hostname") hostnames.add(rule.hostname);
-    if (rule.kind === "url") for (const url of rule.urls) urls.add(url);
-    if (rule.kind === "regex") regexes.set(rule.key, rule.expression);
+    if (rule.kind === "hostname") {
+      hostnames.add(rule.hostname);
+    }
+    if (rule.kind === "url") {
+      for (const url of rule.urls) {
+        urls.add(url);
+      }
+    }
+    if (rule.kind === "regex") {
+      regexes.set(rule.key, rule.expression);
+    }
   }
 
   function matchesDomainOrUrl(url) {
-    if (!url) return false;
-    if (urls.has(url.href)) return true;
+    if (!url) {
+      return false;
+    }
+    if (urls.has(url.href)) {
+      return true;
+    }
 
     let host = hostnameKey(url.hostname);
     while (host) {
-      if (hostnames.has(host)) return true;
+      if (hostnames.has(host)) {
+        return true;
+      }
       const dot = host.indexOf(".");
-      if (dot === -1 || isIpHostname(host)) break;
+      if (dot === -1 || isIpHostname(host)) {
+        break;
+      }
       host = host.slice(dot + 1);
     }
 
@@ -30,11 +46,17 @@ export function compileRules(text) {
   }
 
   function matches(url) {
-    if (matchesDomainOrUrl(url)) return true;
-    if (!url || url.href.length > MAX_REGEX_URL_LENGTH) return false;
+    if (matchesDomainOrUrl(url)) {
+      return true;
+    }
+    if (!url || url.href.length > MAX_REGEX_URL_LENGTH) {
+      return false;
+    }
     for (const expression of regexes.values()) {
       expression.lastIndex = 0;
-      if (expression.test(url.href)) return true;
+      if (expression.test(url.href)) {
+        return true;
+      }
     }
     return false;
   }
@@ -51,9 +73,13 @@ export function compileRules(text) {
 }
 
 export function setRuleMembership(text, kind, url, enabled) {
-  if (!url) return text;
+  if (!url) {
+    return text;
+  }
   const target = kind === "hostname" ? parseHostname(url.hostname) : url.href;
-  if (!target) return text;
+  if (!target) {
+    return text;
+  }
   const matchingLines = new Set(
     parseRules(text)
       .lines.filter(
@@ -67,12 +93,16 @@ export function setRuleMembership(text, kind, url, enabled) {
     const separator = text.match(/\r\n|\n|\r/u)?.[0] ?? "\n";
     return text + (text && !/[\r\n]$/u.test(text) ? separator : "") + target;
   }
-  if (enabled || matchingLines.size === 0) return text;
+  if (enabled || matchingLines.size === 0) {
+    return text;
+  }
 
   const segments = text.split(/(\r\n|\n|\r)/u);
   let result = "";
   for (let index = 0; index < segments.length; index += 2) {
-    if (!matchingLines.has(index / 2)) result += segments[index] + (segments[index + 1] ?? "");
+    if (!matchingLines.has(index / 2)) {
+      result += segments[index] + (segments[index + 1] ?? "");
+    }
   }
   return result;
 }

@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
+
 import { ERROR_MESSAGES as E } from "../extension/core/error-messages.js";
 import { createAutosave } from "../extension/popup/autosave.js";
 
 const drain = async () => {
-  for (let index = 0; index < 20; index += 1) await setImmediate();
+  for (let index = 0; index < 20; index += 1) {
+    await setImmediate();
+  }
 };
 
 function fixture({ deferred = false, fail = () => false } = {}) {
@@ -15,10 +18,16 @@ function fixture({ deferred = false, fail = () => false } = {}) {
   const autosave = createAutosave({
     async send(message) {
       messages.push(message);
-      if (control.failing(message)) throw new Error("send failed");
+      if (control.failing(message)) {
+        throw new Error("send failed");
+      }
       if (message.type === "apply-staged-edit") {
-        if (control.gate) await control.gate.promise;
-        if (control.lost) return { applied: false, state: { revision: 1, text: "stored" } };
+        if (control.gate) {
+          await control.gate.promise;
+        }
+        if (control.lost) {
+          return { applied: false, state: { revision: 1, text: "stored" } };
+        }
         return { applied: true, state: { revision: 1, text: "stored" } };
       }
       return {};
@@ -43,14 +52,16 @@ function fixture({ deferred = false, fail = () => false } = {}) {
 
 describe("popup autosave", () => {
   it("stages a keystroke, applies on editing end", async () => {
-    const { autosave, control, types, lastStatus } = fixture({ deferred: true });
+    const { autosave, control, types, lastStatus } = fixture({
+      deferred: true,
+    });
 
     await autosave.save({ base: "", text: "alpha.test" });
     assert.deepEqual(types(), ["stage-edit"]);
     assert.equal(lastStatus(), "Changes will save when you leave");
 
     control.deferred = false;
-    assert(await autosave.flush());
+    assert.ok(await autosave.flush());
     assert.deepEqual(types(), ["stage-edit", "apply-staged-edit"]);
     assert.equal(lastStatus(), "Saved");
     assert.equal(autosave.pendingEdit, null);
@@ -58,7 +69,9 @@ describe("popup autosave", () => {
   });
 
   it("keeps a newer edit pending over an old apply", async () => {
-    const { autosave, control, applied, types, holdApply } = fixture({ deferred: true });
+    const { autosave, control, applied, types, holdApply } = fixture({
+      deferred: true,
+    });
     await autosave.save({ base: "", text: "one.test" });
 
     holdApply();
@@ -102,7 +115,7 @@ describe("popup autosave", () => {
     await autosave.save({ base: "", text: "alpha.test" });
     await drain();
     assert.equal(lastStatus(), E.stagedEditSaveFailed);
-    assert(autosave.pendingEdit);
+    assert.ok(autosave.pendingEdit);
 
     control.failing = () => false;
     await autosave.retry();
@@ -113,7 +126,9 @@ describe("popup autosave", () => {
   });
 
   it("retries a lost staged edit instead of saving", async () => {
-    const { autosave, control, types, lastStatus, statuses } = fixture({ deferred: true });
+    const { autosave, control, types, lastStatus, statuses } = fixture({
+      deferred: true,
+    });
     await autosave.save({ base: "", text: "alpha.test" });
 
     control.lost = true;
@@ -121,7 +136,7 @@ describe("popup autosave", () => {
     assert.equal(await autosave.flush(), false);
     assert.equal(lastStatus(), E.stagedEditSaveFailed);
     assert.equal(statuses.at(-1).retry, true);
-    assert(autosave.pendingEdit, "The edit stays pending so retry can replay it");
+    assert.ok(autosave.pendingEdit, "The edit stays pending so retry can replay it");
 
     control.lost = false;
     await autosave.retry();
@@ -154,7 +169,9 @@ describe("popup autosave", () => {
   });
 
   it("flushes a queued edit before its dependent write", async () => {
-    const { autosave, control, types, lastStatus } = fixture({ deferred: true });
+    const { autosave, control, types, lastStatus } = fixture({
+      deferred: true,
+    });
     await autosave.save({ base: "", text: "alpha.test" });
 
     let flushed;

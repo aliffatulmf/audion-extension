@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
+
 import { createTabAudioIcon } from "../extension/background/tab-audio-icon.js";
 import { RULE_STORAGE_KEY } from "../extension/storage/rule-storage.js";
 
-const iconUrl = (status) => new URL("../extension/assets/icons/" + status + "-16.png", import.meta.url).href;
+const iconUrl = (status) => new URL(`../extension/assets/icons/${status}-16.png`, import.meta.url).href;
 
 function event() {
   const listeners = new Set();
@@ -17,16 +18,18 @@ function event() {
 
 async function waitFor(predicate, message = "The expected service worker effect did not happen") {
   for (let i = 0; i < 30; i += 1) {
-    if (predicate()) return;
+    if (predicate()) {
+      return;
+    }
     await setImmediate();
   }
-  assert(predicate(), message);
+  assert.ok(predicate(), message);
 }
 
 describe("popup saves", () => {
   it("dispatches saves, restores rules", async () => {
     const id = "audion-test";
-    const popupUrl = "chrome-extension://" + id + "/popup/popup.html";
+    const popupUrl = `chrome-extension://${id}/popup/popup.html`;
     const normal = {
       id: 1,
       url: "https://quiet.test/episode",
@@ -62,7 +65,7 @@ describe("popup saves", () => {
       onRemoved: event(),
       async query() {
         queryCount += 1;
-        return structuredClone(Array.from(records.values()));
+        return structuredClone([...records.values()]);
       },
       async get(tabId) {
         getCount++;
@@ -125,7 +128,7 @@ describe("popup saves", () => {
       [false]
     );
     const initial = (await popup({ type: "inspect", tabId: 1 })).data;
-    assert(initial.privateAccess);
+    assert.ok(initial.privateAccess);
     assert.equal(initial.state.incognitoAutoMute, true);
     assert.equal(initial.state.muteAll, false);
     runtime.onStartup.fire();
@@ -199,7 +202,7 @@ describe("popup saves", () => {
     const setAutoMute = (enabled) => popup({ type: "set-incognito-auto-mute", enabled });
     assert.equal((await setAutoMute(false)).data.state.incognitoAutoMute, false);
     await waitFor(() => !newPrivateTab.mutedInfo.muted && !newWindowTab.mutedInfo.muted);
-    assert(privateTab.mutedInfo.muted, "A matching rule still applies");
+    assert.ok(privateTab.mutedInfo.muted, "A matching rule still applies");
     assert.equal(normal.mutedInfo.muted, true, "The domain rule still applies in normal windows");
     assert.equal((await setAutoMute(true)).data.state.incognitoAutoMute, true);
     await waitFor(() => newPrivateTab.mutedInfo.muted && newWindowTab.mutedInfo.muted);
@@ -236,8 +239,9 @@ describe("popup saves", () => {
       tabs.onReplaced,
       tabs.onRemoved,
       storage.onChanged,
-    ])
+    ]) {
       event.clear();
+    }
     await import("../extension/background/service-worker.js?instance=2");
     const restarted = (await popup({ type: "inspect", tabId: 2 })).data.state;
     assert.equal(restarted.incognitoAutoMute, false);
@@ -285,10 +289,20 @@ describe("popup saves", () => {
     await waitFor(() => titles.get(3) === "Audion — Unmuted");
     assert.equal(icons.get(3), iconUrl("unmuted"));
 
-    await popup({ type: "set-membership", kind: "url", enabled: true, tabId: 2, page: privateTab.url });
+    await popup({
+      type: "set-membership",
+      kind: "url",
+      enabled: true,
+      tabId: 2,
+      page: privateTab.url,
+    });
     await waitFor(() => privateTab.mutedInfo.muted);
     await setImmediate();
-    const before = { reads: getCount, writes: updateCount, queries: queryCount };
+    const before = {
+      reads: getCount,
+      writes: updateCount,
+      queries: queryCount,
+    };
     function unmute(tab) {
       tab.mutedInfo = { muted: false, reason: "user" };
       tabs.onUpdated.fire(tab.id, { mutedInfo: tab.mutedInfo }, structuredClone(tab));

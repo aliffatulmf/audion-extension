@@ -25,7 +25,7 @@ export function regexSafetyIssue(pattern, flags) {
     return "Regex safety checks require the pattern and its flags as strings.";
   }
   if (pattern.length > MAX_REGEX_PATTERN_LENGTH) {
-    return "Regex patterns are limited to " + MAX_REGEX_PATTERN_LENGTH + " characters.";
+    return `Regex patterns are limited to ${MAX_REGEX_PATTERN_LENGTH} characters.`;
   }
   if ([...flags].some((flag) => !SUPPORTED_REGEX_FLAGS.includes(flag))) {
     return "This regex uses flags outside the supported safety limits.";
@@ -64,7 +64,9 @@ export function regexSafetyIssue(pattern, flags) {
       }
       if (unicode && (next === "p" || next === "P" || next === "u") && pattern[index + 1] === "{") {
         const close = pattern.indexOf("}", index + 2);
-        if (close !== -1) index = close;
+        if (close !== -1) {
+          index = close;
+        }
       }
       atom = null;
       continue;
@@ -76,15 +78,18 @@ export function regexSafetyIssue(pattern, flags) {
       continue;
     }
     if (sets) {
-      if (char === "]") sets -= 1;
+      if (char === "]") {
+        sets -= 1;
+      }
       continue;
     }
 
     if (char === "(") {
       GROUP_PREFIX.lastIndex = index + 1;
       const prefix = GROUP_PREFIX.exec(pattern);
-      if (prefix) index += prefix[0].length;
-      else if (pattern[index + 1] === "?") {
+      if (prefix) {
+        index += prefix[0].length;
+      } else if (pattern[index + 1] === "?") {
         return "This regex group syntax is outside the supported safety limits.";
       }
       groups.push({
@@ -110,7 +115,9 @@ export function regexSafetyIssue(pattern, flags) {
       continue;
     }
     if (char === "|") {
-      if (groups.length === 1 && !sticky && pattern[index + 1] !== "^") anchored = false;
+      if (groups.length === 1 && !sticky && pattern[index + 1] !== "^") {
+        anchored = false;
+      }
       current.choices += 1;
       current.alternative = true;
       atom = null;
@@ -137,8 +144,12 @@ export function regexSafetyIssue(pattern, flags) {
       : char === "?"
         ? 1
         : Infinity;
-    if (range) index += range[0].length - 1;
-    if (pattern[index + 1] === "?") index += 1;
+    if (range) {
+      index += range[0].length - 1;
+    }
+    if (pattern[index + 1] === "?") {
+      index += 1;
+    }
 
     if (
       minimum > MAX_REGEX_REPETITION ||

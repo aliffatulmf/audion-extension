@@ -39,14 +39,21 @@ export function createAutosave({ send, onStatus, onApplied, onRender, onSettled,
     operation = send({ type: "stage-edit", ...edit })
       .then(
         () => {
-          if (pendingEdit !== edit) return;
+          if (pendingEdit !== edit) {
+            return;
+          }
           stagingFailed = false;
           editor.acknowledgedText = edit.text;
-          if (isDeferred()) onStatus(LEAVE_TO_SAVE);
-          else void flush();
+          if (isDeferred()) {
+            onStatus(LEAVE_TO_SAVE);
+          } else {
+            void flush();
+          }
         },
         () => {
-          if (pendingEdit !== edit) return;
+          if (pendingEdit !== edit) {
+            return;
+          }
           stagingFailed = true;
           onStatus(E.stagedEditSaveFailed, { error: true, retry: true });
         }
@@ -57,9 +64,15 @@ export function createAutosave({ send, onStatus, onApplied, onRender, onSettled,
   }
 
   async function flushUnqueued() {
-    while (stagesInFlight.size) await Promise.all([...stagesInFlight]);
-    if (stagingFailed) return false;
-    if (!pendingEdit) return true;
+    while (stagesInFlight.size) {
+      await Promise.all(stagesInFlight);
+    }
+    if (stagingFailed) {
+      return false;
+    }
+    if (!pendingEdit) {
+      return true;
+    }
 
     const edit = pendingEdit;
     const { editorId, sequence } = edit;
@@ -70,11 +83,16 @@ export function createAutosave({ send, onStatus, onApplied, onRender, onSettled,
 
     try {
       const result = await send({ type: "apply-staged-edit", editorId });
-      if (!result.applied) throw new Error("Staged edit missing.");
+      if (!result.applied) {
+        throw new Error("Staged edit missing.");
+      }
 
       if (editorId === editor.id && sequence === editor.sequence) {
         localTextWins = false;
-        onApplied(result.state, { conflict: Boolean(result.conflict), editorId });
+        onApplied(result.state, {
+          conflict: Boolean(result.conflict),
+          editorId,
+        });
         if (result.conflict) {
           editor = createEditorSession(result.state.text);
           onStatus("Edit saved as a draft");
@@ -121,7 +139,9 @@ export function createAutosave({ send, onStatus, onApplied, onRender, onSettled,
       };
       pendingEdit = edit;
       localTextWins = true;
-      if (isDeferred()) onStatus(LEAVE_TO_SAVE);
+      if (isDeferred()) {
+        onStatus(LEAVE_TO_SAVE);
+      }
       onRender();
       return stage(edit);
     },
@@ -129,15 +149,25 @@ export function createAutosave({ send, onStatus, onApplied, onRender, onSettled,
     flushUnqueued,
     run,
     retry() {
-      if (!pendingEdit) return Promise.resolve();
-      if (applyingFailed && !stagingFailed) return flush();
-      if (!stagingFailed) return Promise.resolve();
+      if (!pendingEdit) {
+        return Promise.resolve();
+      }
+      if (applyingFailed && !stagingFailed) {
+        return flush();
+      }
+      if (!stagingFailed) {
+        return Promise.resolve();
+      }
       return stage(pendingEdit);
     },
     adopt(text) {
       editor.acknowledgedText = text;
-      if (pendingEdit && pendingEdit.text === text && !stagingFailed) pendingEdit = null;
-      if (!pendingEdit) stagingFailed = false;
+      if (pendingEdit && pendingEdit.text === text && !stagingFailed) {
+        pendingEdit = null;
+      }
+      if (!pendingEdit) {
+        stagingFailed = false;
+      }
     },
     get active() {
       return active;

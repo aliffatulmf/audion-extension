@@ -1,11 +1,11 @@
+import { ERROR_MESSAGES as E } from "../core/error-messages.js";
+import { truncateUrlForDisplay } from "../core/url-utils.js";
 import { editTextareaText } from "../storage/rule-edits.js";
 import { RULE_STORAGE_KEY } from "../storage/rule-storage.js";
-import { truncateUrlForDisplay } from "../core/url-utils.js";
-import { ERROR_MESSAGES as E } from "../core/error-messages.js";
 import { createAutosave } from "./autosave.js";
 import { actionLabels } from "./labels.js";
 
-const $ = (id) => document.getElementById(id);
+const $ = (id) => document.querySelector(`#${id}`);
 const rules = $("rules");
 const hostnameButton = $("toggle-hostname");
 const urlButton = $("toggle-url");
@@ -37,7 +37,9 @@ let closing = false;
 
 async function request(message) {
   const response = await chrome.runtime.sendMessage(message);
-  if (!response?.ok) throw new Error(response?.error ?? "Audion did not respond. Try again.");
+  if (!response?.ok) {
+    throw new Error(response?.error ?? "Audion did not respond. Try again.");
+  }
   return response.data;
 }
 
@@ -55,7 +57,9 @@ const autosave = createAutosave({
   onSettled: () => void refresh(),
   onApplied(next, { conflict, editorId }) {
     acceptState(next);
-    if (conflict) renderDraft(editorId);
+    if (conflict) {
+      renderDraft(editorId);
+    }
   },
 });
 
@@ -71,14 +75,18 @@ function renderActions() {
   urlButton.disabled = unavailable;
   applyDraftButton.disabled = writing || autosave.localTextWins;
   discardDraftButton.disabled = writing || autosave.localTextWins;
-  for (const { toggle } of preferenceToggles) toggle.disabled = !state || writing;
+  for (const { toggle } of preferenceToggles) {
+    toggle.disabled = !state || writing;
+  }
 }
 
 function renderDraft(preferredId = draftChoice.value) {
   const drafts = state?.drafts ?? [];
   draftPanel.hidden = drafts.length === 0;
-  draftChoice.replaceChildren(...drafts.map(({ id }, index) => new Option("Draft " + (index + 1), id)));
-  if (drafts.some(({ id }) => id === preferredId)) draftChoice.value = preferredId;
+  draftChoice.replaceChildren(...drafts.map(({ id }, index) => new Option(`Draft ${index + 1}`, id)));
+  if (drafts.some(({ id }) => id === preferredId)) {
+    draftChoice.value = preferredId;
+  }
   draftText.value = drafts.find(({ id }) => id === draftChoice.value)?.text ?? "";
 }
 
@@ -99,16 +107,23 @@ function acceptState(next) {
 }
 
 function renderInspection(data) {
-  if (workerId && data.workerId !== workerId) state = undefined;
+  if (workerId && data.workerId !== workerId) {
+    state = undefined;
+  }
   workerId = data.workerId;
   acceptState(data.state);
-  if (data.state.revision < state.revision) return;
+  if (data.state.revision < state.revision) {
+    return;
+  }
 
   $("private-access").hidden = data.privateAccess !== false;
-  if (data.privateAccess === false) incognitoToggle.setAttribute("aria-describedby", "private-access");
-  else incognitoToggle.removeAttribute("aria-describedby");
+  if (data.privateAccess === false) {
+    incognitoToggle.setAttribute("aria-describedby", "private-access");
+  } else {
+    incognitoToggle.removeAttribute("aria-describedby");
+  }
 
-  const tab = data.tab;
+  const { tab } = data;
   currentTab = tab;
   currentTabRevision = data.state.revision;
   const hostname = $("hostname");
@@ -117,21 +132,25 @@ function renderInspection(data) {
   const preview = $("url");
   const page = tab.page ?? "";
   const trimmedPage = truncateUrlForDisplay(page);
-  if (preview.textContent !== trimmedPage) preview.textContent = trimmedPage;
+  if (preview.textContent !== trimmedPage) {
+    preview.textContent = trimmedPage;
+  }
   preview.hidden = !page;
 
   const mute = $("mute-state");
   mute.hidden = typeof tab.muted !== "boolean";
   if (!mute.hidden) {
-    const muted = tab.muted;
+    const { muted } = tab;
     $("mute-label").textContent = muted ? "On" : "Off";
     mute.setAttribute("aria-label", muted ? "Muted" : "Unmuted");
     mute.dataset.tone = muted ? "muted" : "unmuted";
   }
   let tabMessage = data.warning;
-  if (removedRuleNotice && tab.matches) tabMessage = "Another rule still matches.";
-  else if (removedRuleNotice && tab.incognito && state.incognitoAutoMute)
+  if (removedRuleNotice && tab.matches) {
+    tabMessage = "Another rule still matches.";
+  } else if (removedRuleNotice && tab.incognito && state.incognitoAutoMute) {
     tabMessage = "Incognito Auto-Mute keeps this tab muted.";
+  }
   notice.textContent = tabMessage;
   notice.hidden = !tabMessage;
 
@@ -139,7 +158,7 @@ function renderInspection(data) {
   $("rule-issues").hidden = !hasIssues;
   $("rule-issues-label").textContent =
     data.issueCount > data.issues.length
-      ? "Showing " + data.issues.length + " of " + data.issueCount + " skipped lines"
+      ? `Showing ${data.issues.length} of ${data.issueCount} skipped lines`
       : "Invalid rules skipped";
   rules.setAttribute("aria-invalid", String(hasIssues));
   rules.setAttribute(
@@ -149,7 +168,7 @@ function renderInspection(data) {
   $("issue-list").replaceChildren(
     ...data.issues.map(({ line, message }) => {
       const item = document.createElement("li");
-      item.textContent = "Line " + line + ": " + message;
+      item.textContent = `Line ${line}: ${message}`;
       return item;
     })
   );
@@ -161,14 +180,19 @@ async function refresh() {
   const sequence = ++refreshSequence;
   try {
     const data = await request({ type: "inspect", tabId });
-    if (sequence !== refreshSequence) return;
+    if (sequence !== refreshSequence) {
+      return;
+    }
     renderInspection(data);
   } catch {
-    if (sequence !== refreshSequence) return;
-    if (!state) status(E.rulesLoadFailed, { error: true });
-    else {
+    if (sequence !== refreshSequence) {
+      return;
+    }
+    if (state) {
       notice.textContent = E.refreshFailed;
       notice.hidden = false;
+    } else {
+      status(E.rulesLoadFailed, { error: true });
     }
   }
 }
@@ -182,18 +206,23 @@ function saveEdit() {
 }
 
 async function changeRules(buildMessage, onSuccess) {
-  if (autosave.localTextWins && !autosave.pendingEdit) return;
+  if (autosave.localTextWins && !autosave.pendingEdit) {
+    return;
+  }
 
   return autosave.run(async () => {
-    if (!(await autosave.flushUnqueued())) return;
+    if (!(await autosave.flushUnqueued())) {
+      return;
+    }
 
     rules.disabled = true;
     status("Saving…");
     try {
       const result = await request(buildMessage());
       acceptState(result.state);
-      if (result.stale) status(E.staleChange, { error: true });
-      else {
+      if (result.stale) {
+        status(E.staleChange, { error: true });
+      } else {
         onSuccess();
         status("Saved");
       }
@@ -207,7 +236,9 @@ async function changeRules(buildMessage, onSuccess) {
 }
 
 function toggle(kind) {
-  if (!currentTab?.supported || currentTabRevision !== state?.revision) return;
+  if (!currentTab?.supported || currentTabRevision !== state?.revision) {
+    return;
+  }
   const enabled = !currentTab[kind];
   const { id, page } = currentTab;
   void changeRules(
@@ -260,7 +291,9 @@ async function togglePreference({ toggle, field, type, failure }) {
 
 async function resolveDraft(apply) {
   const draft = state?.drafts.find(({ id }) => id === draftChoice.value);
-  if (!draft) return;
+  if (!draft) {
+    return;
+  }
 
   void changeRules(
     () => ({
@@ -290,13 +323,16 @@ rules.addEventListener("focus", () => {
 rules.addEventListener("input", saveEdit);
 rules.addEventListener("blur", () => {
   editorFocused = false;
-  if (autosave.pendingEdit) void autosave.flush();
+  if (autosave.pendingEdit) {
+    void autosave.flush();
+  }
 });
 retryButton.addEventListener("click", () => void autosave.retry());
 hostnameButton.addEventListener("click", () => toggle("hostname"));
 urlButton.addEventListener("click", () => toggle("url"));
-for (const preference of preferenceToggles)
+for (const preference of preferenceToggles) {
   preference.toggle.addEventListener("change", () => void togglePreference(preference));
+}
 draftChoice.addEventListener("change", () => renderDraft());
 applyDraftButton.addEventListener("click", () => resolveDraft(true));
 discardDraftButton.addEventListener("click", () => resolveDraft(false));
@@ -304,18 +340,29 @@ infoButton.addEventListener("click", () => infoModal.showModal());
 closeModal.addEventListener("click", () => infoModal.close());
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes[RULE_STORAGE_KEY]) void refresh();
+  if (area === "local" && changes[RULE_STORAGE_KEY]) {
+    void refresh();
+  }
 });
 chrome.tabs.onUpdated.addListener((id, changes) => {
-  if (id !== tabId) return;
-  if (changes.url !== undefined) selectTab(id);
-  else if (changes.mutedInfo !== undefined) void refresh();
+  if (id !== tabId) {
+    return;
+  }
+  if (changes.url !== undefined) {
+    selectTab(id);
+  } else if (changes.mutedInfo !== undefined) {
+    void refresh();
+  }
 });
 chrome.tabs.onRemoved.addListener((id) => {
-  if (id === tabId) selectTab(undefined);
+  if (id === tabId) {
+    selectTab(undefined);
+  }
 });
 chrome.tabs.onReplaced.addListener((added, removed) => {
-  if (removed === tabId) selectTab(added);
+  if (removed === tabId) {
+    selectTab(added);
+  }
 });
 
 async function initializeTab() {
@@ -325,9 +372,13 @@ async function initializeTab() {
       active: true,
       currentWindow: true,
     });
-    if (sequence === tabSequence) selectTab(tab?.id);
+    if (sequence === tabSequence) {
+      selectTab(tab?.id);
+    }
   } catch {
-    if (sequence === tabSequence) selectTab(undefined);
+    if (sequence === tabSequence) {
+      selectTab(undefined);
+    }
   }
 }
 
@@ -338,7 +389,9 @@ void initializeTab();
 
 function closeEditor() {
   closing = true;
-  if (autosave.pendingEdit) void autosave.flush();
+  if (autosave.pendingEdit) {
+    void autosave.flush();
+  }
 }
 
 window.addEventListener("pagehide", closeEditor);
