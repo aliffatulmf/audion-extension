@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Audion",
   "version": "0.2.0",
-  "description": "Automatically mute tabs with local hostname, URL, and regular expression rules.",
+  "description": "Automatically mute tabs with local domain, URL, and regular expression rules.",
   "permissions": ["tabs", "storage"],
   "incognito": "spanning",
   "background": {
