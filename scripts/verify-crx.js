@@ -35,6 +35,18 @@ export function resolveBrowser({ browser, skipBrowser = false } = {}) {
   );
 }
 
+export function resolveSigningKey({ explicit, defaultKey = defaultKeyPath, exists = existsSync } = {}) {
+  const keyPath = explicit ?? defaultKey;
+  if (!exists(keyPath)) {
+    throw new Error(
+      "No signing key at " +
+        keyPath +
+        (explicit ? "; check --key" : "; run npm run build first or pass --skip-chromium")
+    );
+  }
+  return keyPath;
+}
+
 export function browserLabel(browser) {
   const name = basename(browser).toLowerCase();
   if (name === "chrome.exe" || name === "chromium.exe") return "Chrome";
@@ -426,10 +438,9 @@ async function main() {
   const label = browserLabel(browser);
   if (options.skipChromium) {
     note("Chromium cross-check", "skipped");
-  } else if (!existsSync(options.keyPath ?? defaultKeyPath)) {
-    note("Chromium cross-check", "skipped, no signing key at " + (options.keyPath ?? defaultKeyPath));
   } else {
-    const bytes = await crossCheckChromium(browser, archive, options.keyPath ?? defaultKeyPath);
+    const keyPath = resolveSigningKey({ explicit: options.keyPath });
+    const bytes = await crossCheckChromium(browser, archive, keyPath);
     note("Chromium cross-check", "header and signature match " + label + " (" + bytes + " byte payload)");
   }
 

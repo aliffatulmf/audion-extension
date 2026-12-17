@@ -6,6 +6,7 @@ import {
   createPipeClient,
   pickBrowser,
   resolveBrowser,
+  resolveSigningKey,
 } from "../scripts/verify-crx.js";
 
 const CHROME_64 = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -89,6 +90,36 @@ describe("browser resolution", () => {
 
   it("reports the actionable message when called with no arguments", () => {
     assert.throws(() => resolveBrowser(), /No Chromium browser found/u);
+  });
+});
+
+describe("signing key resolution", () => {
+  it("uses the explicit key or the default key when present", () => {
+    assert.equal(
+      resolveSigningKey({ explicit: "C:/keys/audion.pem", exists: (path) => path === "C:/keys/audion.pem" }),
+      "C:/keys/audion.pem"
+    );
+    assert.equal(
+      resolveSigningKey({
+        defaultKey: "C:/dist/audion.pem",
+        exists: (path) => path === "C:/dist/audion.pem",
+      }),
+      "C:/dist/audion.pem"
+    );
+  });
+
+  it("fails closed when the explicit key is missing", () => {
+    assert.throws(
+      () => resolveSigningKey({ explicit: "C:/missing/key.pem", exists: () => false }),
+      /No signing key at C:\/missing\/key\.pem; check --key/u
+    );
+  });
+
+  it("fails closed when the default key is missing", () => {
+    assert.throws(
+      () => resolveSigningKey({ defaultKey: "C:/missing/audion.pem", exists: () => false }),
+      /No signing key at C:\/missing\/audion\.pem; run npm run build first or pass --skip-chromium/u
+    );
   });
 });
 

@@ -244,17 +244,48 @@ async function collectFiles(directory) {
   });
 }
 
+async function secureKey(keyPath) {
+  if (process.platform === "win32") {
+    const user = process.env.USERNAME
+      ? process.env.USERDOMAIN
+        ? process.env.USERDOMAIN + "\\" + process.env.USERNAME
+        : process.env.USERNAME
+      : "";
+    const result = user
+      ? spawnSync("icacls", [keyPath, "/inheritance:r", "/grant:r", user + ":F"], { stdio: "ignore" })
+      : { status: -1 };
+    if (result.status !== 0) {
+      console.warn(
+        "Warning: cannot restrict the permissions of signing key " +
+          keyPath +
+          ' (a non-elevated process cannot change a file ACL on Windows). Run this once in an elevated shell: icacls "' +
+          keyPath +
+          '" /inheritance:r /grant:r "' +
+          (user || "%USERDOMAIN%\\%USERNAME%") +
+          ':F"'
+      );
+    }
+    return;
+  }
+  await chmod(keyPath, 0o600).catch((error) => {
+    throw new Error("Cannot restrict signing key " + keyPath + ": " + error.message);
+  });
+}
+
 async function loadKey(keyPath) {
+  let privateKey;
+  let created = false;
   try {
-    return { privateKey: createPrivateKey(await readFile(keyPath)), created: false };
+    privateKey = createPrivateKey(await readFile(keyPath));
   } catch (error) {
     if (error.code !== "ENOENT") throw new Error("Cannot read signing key " + keyPath + ": " + error.message);
-    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    ({ privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }));
     await mkdir(dirname(keyPath), { recursive: true });
     await writeFile(keyPath, privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
-    await chmod(keyPath, 0o600).catch(() => {});
-    return { privateKey, created: true };
+    created = true;
   }
+  await secureKey(keyPath);
+  return { privateKey, created };
 }
 
 export async function buildCrx(options = {}) {
@@ -323,13 +354,18 @@ export async function buildCrx(options = {}) {
 
 function parseArguments(argv) {
   const options = { verify: true };
+  const value = (index, flag) => {
+    const argument = argv[index];
+    if (argument === undefined || argument.startsWith("--")) throw new Error(flag + " needs a value");
+    return argument;
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === "--no-verify") options.verify = false;
     else if (argument === "--help" || argument === "-h") options.help = true;
-    else if (argument === "--key") options.keyPath = resolve(argv[(index += 1)]);
-    else if (argument === "--out") options.outDir = resolve(argv[(index += 1)]);
-    else if (argument === "--extension") options.extensionDir = resolve(argv[(index += 1)]);
+    else if (argument === "--key") options.keyPath = resolve(value((index += 1), argument));
+    else if (argument === "--out") options.outDir = resolve(value((index += 1), argument));
+    else if (argument === "--extension") options.extensionDir = resolve(value((index += 1), argument));
     else throw new Error("Unknown argument " + argument);
   }
   return options;
