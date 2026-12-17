@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative, resolve, sep } from "node:path";
+import { basename, join, relative, resolve, sep } from "node:path";
 
 import { buildCrx, extensionId, parseCrx, readZipEntries, verifyCrx } from "../scripts/compile.js";
 
@@ -117,6 +117,22 @@ describe("crx packaging", () => {
       const tampered = Buffer.concat([archive, Buffer.from([0])]);
       assert.throws(() => verifyCrx(tampered), /signature/u);
       assert.equal(verifyCrx(archive), summary.id);
+    });
+  });
+
+  it("cleans the output directory but keeps the signing key", async () => {
+    await withWorkspace(async (directory) => {
+      const options = {
+        keyPath: join(directory, "dist", "key.pem"),
+        outDir: join(directory, "dist"),
+        verify: false,
+      };
+      await buildCrx(options);
+      await writeFile(join(options.outDir, "audion-0.0.1.crx"), "stale");
+      await writeFile(join(options.outDir, "notes.txt"), "stale");
+
+      const summary = await buildCrx(options);
+      assert.deepEqual((await readdir(options.outDir)).sort(), [basename(summary.output), "key.pem"]);
     });
   });
 

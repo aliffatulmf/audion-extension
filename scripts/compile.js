@@ -7,7 +7,7 @@ import {
   sign,
   verify as verifySignature,
 } from "node:crypto";
-import { chmod, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
@@ -312,6 +312,24 @@ async function secureKey(keyPath) {
   });
 }
 
+async function cleanOutput(outDir, keyPath) {
+  let entries;
+  try {
+    entries = await readdir(outDir);
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return;
+    }
+    throw new Error(`Cannot clean ${outDir}: ${error.message}`, { cause: error });
+  }
+  for (const entry of entries) {
+    if (resolve(outDir, entry) === resolve(keyPath)) {
+      continue;
+    }
+    await rm(join(outDir, entry), { recursive: true, force: true });
+  }
+}
+
 async function loadKey(keyPath) {
   let privateKey;
   let created = false;
@@ -396,6 +414,7 @@ export async function buildCrx(options = {}) {
   }
 
   const output = join(outDir, `audion-${manifest.version}.crx`);
+  await cleanOutput(outDir, keyPath);
   await mkdir(outDir, { recursive: true });
   await writeFile(output, archive);
 
