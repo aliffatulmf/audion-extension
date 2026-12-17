@@ -196,5 +196,7 @@ describe("membership", () => {
     const base = "alpha.test\nbeta.test";
     assert.equal(setRuleMembership(base + "\ngamma.test", "hostname", url, false), "beta.test\ngamma.test");
     assert.equal(setRuleMembership("", "url", url, true), "https://alpha.test/path");
+    assert.equal(setRuleMembership(base, "hostname", null, true), base);
+    assert.equal(setRuleMembership(base, "url", undefined, false), base);
   });
 });

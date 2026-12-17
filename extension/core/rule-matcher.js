@@ -51,6 +51,7 @@ export function compileRules(text) {
 }
 
 export function setRuleMembership(text, kind, url, enabled) {
+  if (!url) return text;
   const target = kind === "hostname" ? parseHostname(url.hostname) : url.href;
   if (!target) return text;
   const matchingLines = new Set(
