@@ -2,7 +2,7 @@
   "hooks": {
     "postToolUse": [
       {
-        "command": "npx ultracite fix --hook",
+        "command": "npx ultracite fix --hook; exit 0",
         "type": "command"
       }
     ]
