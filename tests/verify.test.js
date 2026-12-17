@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { PassThrough } from "node:stream";
+
 import {
   BROWSER_CANDIDATES,
   browserLabel,
@@ -7,7 +8,7 @@ import {
   pickBrowser,
   resolveBrowser,
   resolveSigningKey,
-} from "../scripts/verify-crx.js";
+} from "../scripts/verify.js";
 
 const CHROME_64 = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const CHROME_32 = "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe";
@@ -16,7 +17,9 @@ const EDGE_64 = "C:/Program Files/Microsoft/Edge/Application/msedge.exe";
 
 describe("browser selection", () => {
   it("falls back to Edge without Chrome", () => {
-    const browser = pickBrowser({ exists: (path) => path.endsWith("msedge.exe") });
+    const browser = pickBrowser({
+      exists: (path) => path.endsWith("msedge.exe"),
+    });
     assert.equal(browser, EDGE_32);
   });
 
@@ -41,14 +44,14 @@ describe("browser selection", () => {
 
   it("orders four candidates, Chrome first", () => {
     assert.equal(BROWSER_CANDIDATES.length, 4);
-    assert(BROWSER_CANDIDATES.includes(CHROME_64));
-    assert(BROWSER_CANDIDATES.includes(CHROME_32));
-    assert(BROWSER_CANDIDATES.includes(EDGE_64));
-    assert(BROWSER_CANDIDATES.includes(EDGE_32));
+    assert.ok(BROWSER_CANDIDATES.includes(CHROME_64));
+    assert.ok(BROWSER_CANDIDATES.includes(CHROME_32));
+    assert.ok(BROWSER_CANDIDATES.includes(EDGE_64));
+    assert.ok(BROWSER_CANDIDATES.includes(EDGE_32));
 
     const lastChrome = Math.max(BROWSER_CANDIDATES.indexOf(CHROME_64), BROWSER_CANDIDATES.indexOf(CHROME_32));
     const firstEdge = Math.min(BROWSER_CANDIDATES.indexOf(EDGE_32), BROWSER_CANDIDATES.indexOf(EDGE_64));
-    assert(lastChrome < firstEdge);
+    assert.ok(lastChrome < firstEdge);
   });
 });
 
@@ -96,7 +99,10 @@ describe("browser resolution", () => {
 describe("signing key resolution", () => {
   it("uses the explicit key or the default key when present", () => {
     assert.equal(
-      resolveSigningKey({ explicit: "C:/keys/audion.pem", exists: (path) => path === "C:/keys/audion.pem" }),
+      resolveSigningKey({
+        explicit: "C:/keys/audion.pem",
+        exists: (path) => path === "C:/keys/audion.pem",
+      }),
       "C:/keys/audion.pem"
     );
     assert.equal(
@@ -110,14 +116,22 @@ describe("signing key resolution", () => {
 
   it("fails closed when the explicit key is missing", () => {
     assert.throws(
-      () => resolveSigningKey({ explicit: "C:/missing/key.pem", exists: () => false }),
+      () =>
+        resolveSigningKey({
+          explicit: "C:/missing/key.pem",
+          exists: () => false,
+        }),
       /No signing key at C:\/missing\/key\.pem; check --key/u
     );
   });
 
   it("fails closed when the default key is missing", () => {
     assert.throws(
-      () => resolveSigningKey({ defaultKey: "C:/missing/audion.pem", exists: () => false }),
+      () =>
+        resolveSigningKey({
+          defaultKey: "C:/missing/audion.pem",
+          exists: () => false,
+        }),
       /No signing key at C:\/missing\/audion\.pem; run npm run build first or pass --skip-chromium/u
     );
   });
@@ -128,9 +142,13 @@ describe("debugging pipe", () => {
     const fromBrowser = new PassThrough();
     const toBrowser = new PassThrough();
     const requests = [];
-    toBrowser.setEncoding("utf8");
+    toBrowser.setEncoding("utf-8");
     toBrowser.on("data", (chunk) => {
-      for (const frame of chunk.split("\0")) if (frame) requests.push(JSON.parse(frame));
+      for (const frame of chunk.split("\0")) {
+        if (frame) {
+          requests.push(JSON.parse(frame));
+        }
+      }
     });
     return {
       fromBrowser,

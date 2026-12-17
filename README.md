@@ -1,8 +1,6 @@
 # Audion
 
-Audion is a Chrome and Edge extension that keeps tabs silent by rule. You
-write the hostnames, URLs, or regular expressions you never want to hear, and
-every matching tab is muted as it loads, navigates, or as your rules change.
+Audion is a Chrome and Edge extension that keeps tabs silent by rule. You write the hostnames, URLs, or regular expressions you never want to hear, and every matching tab is muted as it loads, navigates, or as your rules change.
 
 ## Features
 
@@ -17,13 +15,13 @@ every matching tab is muted as it loads, navigates, or as your rules change.
 
 Enter one rule per line. Blank lines and lines starting with `#` are comments.
 
-| Rule             | Example                             | Matches                                                    |
-| ---------------- | ----------------------------------- | ---------------------------------------------------------- |
-| Domain           | example.com                         | The domain and its subdomains. IP addresses match exactly. |
-| Subdomain        | api.example.com                     | The subdomain and its descendants.                         |
-| Scheme-less URL  | example.com/api?v=1#top             | The normalized HTTP and HTTPS versions of that exact URL.  |
-| Absolute URL     | https://example.com/api?v=1#top     | That exact normalized URL, including its scheme.           |
-| JavaScript regex | `/^https?:\/\/.*\.example\.com\//i` | The matching complete serialized HTTP or HTTPS URL.        |
+| Rule | Example | Matches |
+| --- | --- | --- |
+| Domain | example.com | The domain and its subdomains. IP addresses match exactly. |
+| Subdomain | api.example.com | The subdomain and its descendants. |
+| Scheme-less URL | example.com/api?v=1#top | The normalized HTTP and HTTPS versions of that exact URL. |
+| Absolute URL | https://example.com/api?v=1#top | That exact normalized URL, including its scheme. |
+| JavaScript regex | `/^https?:\/\/.*\.example\.com\//i` | The matching complete serialized HTTP or HTTPS URL. |
 
 ## Install
 
@@ -37,8 +35,8 @@ Enter one rule per line. Blank lines and lines starting with `#` are comments.
 
 Use this option on managed Windows devices that permit self-hosted extensions. The allowlist exempts Audion from an extension blocklist. Users still choose whether to install it and can remove it later. For [self-hosted Edge extensions](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-manage-extensions-webstore), Windows must be joined to Active Directory, including hybrid join. Microsoft Entra join alone is insufficient.
 
-1. Run `npm run build` and copy the printed extension ID. Keep `dist/audion.pem` private and reuse it for future builds so the ID stays the same.
-2. Host the generated `dist/audion-<version>.crx` and a page linking to it in a dedicated HTTPS directory you control. Serve the CRX as `application/x-chrome-extension`. [Chromium requires both the linking page and the CRX URL to match allowed sources](https://chromium.googlesource.com/chromium/src/+/HEAD/components/policy/resources/templates/policy_definitions/Extensions/ExtensionInstallSources.yaml).
+1. Run `npm run build` and copy the printed extension ID. Keep `build/audion.pem` private and reuse it for future builds so the ID stays the same.
+2. Host the generated `build/audion-<version>.crx` and a page linking to it in a dedicated HTTPS directory you control. Serve the CRX as `application/x-chrome-extension`. [Chromium requires both the linking page and the CRX URL to match allowed sources](https://chromium.googlesource.com/chromium/src/+/HEAD/components/policy/resources/templates/policy_definitions/Extensions/ExtensionInstallSources.yaml).
 3. As an administrator, use the registry base for your browser.
 
    | Browser | Registry base                           | Policy page       |
@@ -59,7 +57,7 @@ Use this option on managed Windows devices that permit self-hosted extensions. T
 
 This installs a packaged copy without Developer mode and without a web server. The policy only accepts an off-store extension on a managed device: Windows joined to Active Directory or Microsoft Entra, or enrolled in Chrome Enterprise Core, and macOS managed by MDM or a domain.
 
-1. Run `npm run build`. It prints the extension ID and writes `dist/audion-<version>.crx`. The `audion.pem` signing key it reuses sits in the same `dist/` folder; keep it, because a different key means a different ID.
+1. Run `npm run build`. It prints the extension ID and writes `build/audion-<version>.crx`. The `audion.pem` signing key it reuses sits in the same `build/` folder; keep it, because a different key means a different ID.
 2. Copy the archive where the policy will read it, then save an update manifest next to it, replacing the ID and the file path:
 
    ```xml

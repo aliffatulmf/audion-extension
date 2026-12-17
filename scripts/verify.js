@@ -1,12 +1,12 @@
+import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createPrivateKey, sign } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
-import assert from "node:assert/strict";
-import { defaultKeyPath, parseCrx, readZipEntries, signatureMessage, verifyCrx } from "./build-crx.js";
+
+import { defaultKeyPath, parseCrx, readZipEntries, signatureMessage, verifyCrx } from "./compile.js";
 
 const root = resolve(import.meta.dirname, "..");
 const extension = resolve(root, "extension");
@@ -21,15 +21,21 @@ export const BROWSER_CANDIDATES = [
 
 export function pickBrowser({ explicit, candidates = BROWSER_CANDIDATES, exists = existsSync } = {}) {
   if (explicit) {
-    if (!exists(explicit)) throw new Error("No browser at " + explicit + "; check --browser");
+    if (!exists(explicit)) {
+      throw new Error(`No browser at ${explicit}; check --browser`);
+    }
     return explicit;
   }
   return candidates.find((path) => exists(path));
 }
 
 export function resolveBrowser({ browser, skipBrowser = false } = {}) {
-  if (browser) return browser;
-  if (skipBrowser) return undefined;
+  if (browser) {
+    return browser;
+  }
+  if (skipBrowser) {
+    return;
+  }
   throw new Error(
     "No Chromium browser found; install Chrome or Edge, pass --browser <path>, or pass --skip-browser to accept the static checks alone"
   );
@@ -39,9 +45,9 @@ export function resolveSigningKey({ explicit, defaultKey = defaultKeyPath, exist
   const keyPath = explicit ?? defaultKey;
   if (!exists(keyPath)) {
     throw new Error(
-      "No signing key at " +
-        keyPath +
-        (explicit ? "; check --key" : "; run npm run build first or pass --skip-chromium")
+      `No signing key at ${
+        keyPath
+      }${explicit ? "; check --key" : "; run npm run build first or pass --skip-chromium"}`
     );
   }
   return keyPath;
@@ -49,8 +55,12 @@ export function resolveSigningKey({ explicit, defaultKey = defaultKeyPath, exist
 
 export function browserLabel(browser) {
   const name = basename(browser).toLowerCase();
-  if (name === "chrome.exe" || name === "chromium.exe") return "Chrome";
-  if (name === "msedge.exe") return "Edge";
+  if (name === "chrome.exe" || name === "chromium.exe") {
+    return "Chrome";
+  }
+  if (name === "msedge.exe") {
+    return "Edge";
+  }
   return basename(browser);
 }
 
@@ -60,10 +70,17 @@ function note(label, value) {
 
 async function sourceFiles(directory) {
   const files = new Map();
-  for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile() || SKIPPED_FILES.has(entry.name)) continue;
+  for (const entry of await readdir(directory, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (!entry.isFile() || SKIPPED_FILES.has(entry.name)) {
+      continue;
+    }
     const name = relative(directory, resolve(entry.parentPath, entry.name)).split(sep).join("/");
-    if (name.endsWith(".pem")) continue;
+    if (name.endsWith(".pem")) {
+      continue;
+    }
     files.set(name, await readFile(join(directory, name)));
   }
   return files;
@@ -71,7 +88,7 @@ async function sourceFiles(directory) {
 
 function maskSignature(header, signature) {
   const offset = header.indexOf(signature);
-  assert(offset >= 0, "Cannot locate the signature inside the CRX header");
+  assert.ok(offset !== -1, "Cannot locate the signature inside the CRX header");
   const masked = Buffer.from(header);
   masked.fill(0, offset, offset + signature.length);
   return masked;
@@ -88,22 +105,26 @@ async function packWithChromium(browser, keyPath, workspace) {
   const result = spawnSync(
     browser,
     [
-      "--pack-extension=" + source,
-      "--pack-extension-key=" + keyPath,
-      "--user-data-dir=" + join(workspace, "packer-profile"),
+      `--pack-extension=${source}`,
+      `--pack-extension-key=${keyPath}`,
+      `--user-data-dir=${join(workspace, "packer-profile")}`,
       "--no-first-run",
       "--no-default-browser-check",
     ],
     { stdio: "ignore", timeout: 120_000 }
   );
-  if (result.error) throw result.error;
+  if (result.error) {
+    throw result.error;
+  }
 
-  const archive = source + ".crx";
+  const archive = `${source}.crx`;
   const deadline = Date.now() + 60_000;
   while (!existsSync(archive) && Date.now() < deadline) {
     await new Promise((done) => setTimeout(done, 250));
   }
-  if (!existsSync(archive)) throw new Error("The browser did not produce a CRX for the cross-check");
+  if (!existsSync(archive)) {
+    throw new Error("The browser did not produce a CRX for the cross-check");
+  }
   return readFile(archive);
 }
 
@@ -135,9 +156,11 @@ async function crossCheckChromium(browser, archive, keyPath) {
 async function unpackPayload(archive, workspace) {
   const unpacked = join(workspace, "unpacked");
   for (const entry of readZipEntries(parseCrx(archive).payload)) {
-    if (entry.name.endsWith("/")) continue;
+    if (entry.name.endsWith("/")) {
+      continue;
+    }
     const path = join(unpacked, entry.name);
-    assert(!relative(unpacked, path).startsWith(".."), "Packaged entry escapes the extension root");
+    assert.ok(!relative(unpacked, path).startsWith(".."), "Packaged entry escapes the extension root");
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, entry.data);
   }
@@ -167,14 +190,17 @@ function cdpEvaluate(url, expression, timeout = 20_000) {
     });
     socket.addEventListener("message", (event) => {
       const message = JSON.parse(event.data);
-      if (message.id !== 1) return;
-      if (message.error)
-        return finish(fail, new Error("CDP rejected the evaluation: " + message.error.message));
+      if (message.id !== 1) {
+        return;
+      }
+      if (message.error) {
+        return finish(fail, new Error(`CDP rejected the evaluation: ${message.error.message}`));
+      }
       if (message.result.exceptionDetails) {
         const detail = message.result.exceptionDetails;
         return finish(
           fail,
-          new Error("The extension threw: " + (detail.exception?.description ?? detail.text))
+          new Error(`The extension threw: ${detail.exception?.description ?? detail.text}`)
         );
       }
       finish(settle, message.result.result.value);
@@ -188,20 +214,27 @@ export function createPipeClient({ readable, writable }) {
   let buffer = "";
   let nextId = 1;
 
-  readable.setEncoding("utf8");
+  readable.setEncoding("utf-8");
   readable.on("data", (chunk) => {
     buffer += chunk;
     let end;
     while ((end = buffer.indexOf(PIPE_MESSAGE_TERMINATOR)) >= 0) {
       const text = buffer.slice(0, end);
       buffer = buffer.slice(end + 1);
-      if (!text) continue;
+      if (!text) {
+        continue;
+      }
       const message = JSON.parse(text);
       const handler = pending.get(message.id);
-      if (!handler) continue;
+      if (!handler) {
+        continue;
+      }
       pending.delete(message.id);
-      if (message.error) handler.fail(new Error(message.error.message));
-      else handler.done(message.result);
+      if (message.error) {
+        handler.fail(new Error(message.error.message));
+      } else {
+        handler.done(message.result);
+      }
     }
   });
 
@@ -214,16 +247,19 @@ export function createPipeClient({ readable, writable }) {
 }
 
 async function loadUnpackedExtension(child, unpacked) {
-  const send = createPipeClient({ readable: child.stdio[4], writable: child.stdio[3] });
+  const send = createPipeClient({
+    readable: child.stdio[4],
+    writable: child.stdio[3],
+  });
   const loaded = await withDeadline(
     send("Extensions.loadUnpacked", { path: unpacked }),
     20_000,
     "The browser did not answer Extensions.loadUnpacked"
   ).catch((error) => {
     throw new Error(
-      "Cannot load the payload over CDP (" +
-        error.message +
-        "); loading an unpacked extension this way needs Chrome or Edge 137 or newer"
+      `Cannot load the payload over CDP (${
+        error.message
+      }); loading an unpacked extension this way needs Chrome or Edge 137 or newer`
     );
   });
   assert.match(loaded.id, /^[a-p]{32}$/u, "The browser reported an unusable extension id");
@@ -243,15 +279,19 @@ async function waitForWorker(port, extensionId, workerPath, deadline) {
     try {
       const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
       const worker = targets.find((target) => {
-        if (target.type !== "service_worker" || !target.webSocketDebuggerUrl) return false;
+        if (target.type !== "service_worker" || !target.webSocketDebuggerUrl) {
+          return false;
+        }
         try {
           const url = new URL(target.url);
-          return url.host === extensionId && url.pathname === "/" + workerPath;
+          return url.host === extensionId && url.pathname === `/${workerPath}`;
         } catch {
           return false;
         }
       });
-      if (worker) return worker;
+      if (worker) {
+        return worker;
+      }
     } catch {}
     await new Promise((done) => setTimeout(done, 250));
   }
@@ -269,15 +309,17 @@ function stopBrowser(pid, token) {
     ],
     { stdio: "ignore" }
   );
-  if (sweep.error) return;
+  if (sweep.error) {
+    return;
+  }
 }
 
 async function probeBrowser(browser, archive) {
   const workspace = await mkdtemp(join(tmpdir(), "audion-probe-"));
-  const token = "audion-probe-" + Date.now();
+  const token = `audion-probe-${Date.now()}`;
   const profile = join(workspace, token);
   const port = 9300 + Math.floor(Math.random() * 500);
-  const manifest = JSON.parse(await readFile(join(extension, "manifest.json"), "utf8"));
+  const manifest = JSON.parse(await readFile(join(extension, "manifest.json"), "utf-8"));
   let child;
   let spawnError;
   try {
@@ -287,9 +329,9 @@ async function probeBrowser(browser, archive) {
     child = spawn(
       browser,
       [
-        "--user-data-dir=" + profile,
+        `--user-data-dir=${profile}`,
         "--remote-debugging-pipe",
-        "--remote-debugging-port=" + port,
+        `--remote-debugging-port=${port}`,
         "--enable-unsafe-extension-debugging",
         "--no-first-run",
         "--no-default-browser-check",
@@ -303,9 +345,12 @@ async function probeBrowser(browser, archive) {
     });
 
     const extensionId = await loadUnpackedExtension(child, unpacked).catch((error) => {
-      if (spawnError) throw spawnError;
-      if (child.exitCode !== null)
-        throw new Error("The browser exited with code " + child.exitCode + " before the probe finished");
+      if (spawnError) {
+        throw spawnError;
+      }
+      if (child.exitCode !== null) {
+        throw new Error(`The browser exited with code ${child.exitCode} before the probe finished`);
+      }
       throw error;
     });
     const worker = await waitForWorker(
@@ -352,11 +397,13 @@ async function probeBrowser(browser, archive) {
     );
     assert.match(probe.id, /^[a-p]{32}$/u, "The loaded extension reported an invalid id");
     assert.equal(probe.storageRoundTrip, "ok", "The loaded extension cannot round-trip storage");
-    assert(probe.listeners.every(Boolean), "The loaded extension did not register its tab listeners");
+    assert.ok(probe.listeners.every(Boolean), "The loaded extension did not register its tab listeners");
 
     return probe;
   } finally {
-    if (child?.pid) stopBrowser(child.pid, token);
+    if (child?.pid) {
+      stopBrowser(child.pid, token);
+    }
     await new Promise((done) => setTimeout(done, 500));
     await rm(workspace, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
   }
@@ -366,18 +413,28 @@ function parseArguments(argv) {
   const options = {};
   const value = (index, flag) => {
     const argument = argv[index];
-    if (argument === undefined || argument.startsWith("--")) throw new Error(flag + " needs a value");
+    if (argument === undefined || argument.startsWith("--")) {
+      throw new Error(`${flag} needs a value`);
+    }
     return argument;
   };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
-    if (argument === "--crx") options.crx = resolve(value((index += 1), argument));
-    else if (argument === "--key") options.keyPath = resolve(value((index += 1), argument));
-    else if (argument === "--browser") options.browser = value((index += 1), argument);
-    else if (argument === "--skip-browser") options.skipBrowser = true;
-    else if (argument === "--skip-chromium") options.skipChromium = true;
-    else if (argument === "--help" || argument === "-h") options.help = true;
-    else throw new Error("Unknown argument " + argument);
+    if (argument === "--crx") {
+      options.crx = resolve(value((index += 1), argument));
+    } else if (argument === "--key") {
+      options.keyPath = resolve(value((index += 1), argument));
+    } else if (argument === "--browser") {
+      options.browser = value((index += 1), argument);
+    } else if (argument === "--skip-browser") {
+      options.skipBrowser = true;
+    } else if (argument === "--skip-chromium") {
+      options.skipChromium = true;
+    } else if (argument === "--help" || argument === "-h") {
+      options.help = true;
+    } else {
+      throw new Error(`Unknown argument ${argument}`);
+    }
   }
   return options;
 }
@@ -387,7 +444,7 @@ async function main() {
   if (options.help) {
     console.log(
       [
-        "Usage: node scripts/verify-crx.js [--crx <file>] [--key <pem>] [--browser <path>]",
+        "Usage: node scripts/verify.js [--crx <file>] [--key <pem>] [--browser <path>]",
         "                              [--skip-chromium] [--skip-browser]",
         "",
         "Verifies a packaged CRX against extension/ sources, cross-checks the container against a",
@@ -399,10 +456,10 @@ async function main() {
     return;
   }
 
-  const manifest = JSON.parse(await readFile(join(extension, "manifest.json"), "utf8"));
-  const crxPath = options.crx ?? resolve(root, "dist", "audion-" + manifest.version + ".crx");
+  const manifest = JSON.parse(await readFile(join(extension, "manifest.json"), "utf-8"));
+  const crxPath = options.crx ?? resolve(root, "build", `audion-${manifest.version}.crx`);
   const archive = await readFile(crxPath).catch(() => {
-    throw new Error("Cannot read " + crxPath + "; run npm run build first");
+    throw new Error(`Cannot read ${crxPath}; run npm run build first`);
   });
 
   const parsed = parseCrx(archive);
@@ -411,7 +468,7 @@ async function main() {
   note("Signature", "valid");
 
   const packed = readZipEntries(parsed.payload);
-  note("Payload", packed.length + " entries, " + parsed.payload.length + " bytes");
+  note("Payload", `${packed.length} entries, ${parsed.payload.length} bytes`);
 
   const sources = await sourceFiles(extension);
   assert.deepEqual(
@@ -420,9 +477,9 @@ async function main() {
     "The packaged entries do not match the extension sources"
   );
   for (const entry of packed) {
-    assert.deepEqual(entry.data, sources.get(entry.name), "Packaged copy of " + entry.name + " is stale");
+    assert.deepEqual(entry.data, sources.get(entry.name), `Packaged copy of ${entry.name} is stale`);
   }
-  note("Contents", "all " + packed.length + " entries match extension/");
+  note("Contents", `all ${packed.length} entries match extension/`);
 
   const browser = resolveBrowser({
     browser: pickBrowser({ explicit: options.browser }),
@@ -441,7 +498,7 @@ async function main() {
   } else {
     const keyPath = resolveSigningKey({ explicit: options.keyPath });
     const bytes = await crossCheckChromium(browser, archive, keyPath);
-    note("Chromium cross-check", "header and signature match " + label + " (" + bytes + " byte payload)");
+    note("Chromium cross-check", `header and signature match ${label} (${bytes} byte payload)`);
   }
 
   if (options.skipBrowser) {
@@ -451,16 +508,13 @@ async function main() {
   }
 
   const probe = await probeBrowser(browser, archive);
-  note("Browser probe", label + " loaded " + probe.name + " " + probe.version + " (id " + probe.id + ")");
-  note(
-    "Runtime",
-    "MV3, " + probe.incognito + ", permissions " + probe.permissions.join(", ") + ", storage ok"
-  );
-  note("Tabs", probe.tabCount + " visible, listeners registered");
+  note("Browser probe", `${label} loaded ${probe.name} ${probe.version} (id ${probe.id})`);
+  note("Runtime", `MV3, ${probe.incognito}, permissions ${probe.permissions.join(", ")}, storage ok`);
+  note("Tabs", `${probe.tabCount} visible, listeners registered`);
   console.log("\nAll executed checks passed.");
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   try {
     await main();
   } catch (error) {

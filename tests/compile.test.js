@@ -3,7 +3,8 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
-import { buildCrx, extensionId, parseCrx, readZipEntries, verifyCrx } from "../scripts/build-crx.js";
+
+import { buildCrx, extensionId, parseCrx, readZipEntries, verifyCrx } from "../scripts/compile.js";
 
 const root = resolve(import.meta.dirname, "..");
 const extension = resolve(root, "extension");
@@ -18,7 +19,10 @@ async function withWorkspace(run) {
 }
 
 async function sourceFiles() {
-  const entries = await readdir(extension, { recursive: true, withFileTypes: true });
+  const entries = await readdir(extension, {
+    recursive: true,
+    withFileTypes: true,
+  });
   return entries
     .filter((entry) => entry.isFile())
     .map((entry) => relative(extension, resolve(entry.parentPath, entry.name)).split(sep).join("/"))
@@ -55,7 +59,10 @@ describe("crx packaging", () => {
         verify: false,
       };
       const first = await buildCrx(options);
-      const second = await buildCrx({ ...options, outDir: join(directory, "again") });
+      const second = await buildCrx({
+        ...options,
+        outDir: join(directory, "again"),
+      });
       assert.equal(first.id, second.id);
       assert.equal(first.createdKey, options.keyPath);
       assert.equal(second.createdKey, undefined);
@@ -72,8 +79,8 @@ describe("crx packaging", () => {
       const entries = readZipEntries(parseCrx(await readFile(summary.output)).payload);
       const packed = entries.find((entry) => entry.name === "manifest.json");
       assert.deepEqual(
-        JSON.parse(packed.data.toString("utf8")),
-        JSON.parse(await readFile(join(extension, "manifest.json"), "utf8"))
+        JSON.parse(packed.data.toString("utf-8")),
+        JSON.parse(await readFile(join(extension, "manifest.json"), "utf-8"))
       );
     });
   });
@@ -88,7 +95,10 @@ describe("crx packaging", () => {
           verify: false,
         };
         const first = await buildCrx(options);
-        const second = await buildCrx({ ...options, outDir: join(directory, "again") });
+        const second = await buildCrx({
+          ...options,
+          outDir: join(directory, "again"),
+        });
         assert.deepEqual(await readFile(first.output), await readFile(second.output));
       } finally {
         delete process.env.SOURCE_DATE_EPOCH;
@@ -112,7 +122,7 @@ describe("crx packaging", () => {
 
   it("writes nothing outside the output directory", async () => {
     const stray = resolve(root, "extension.crx");
-    assert.equal(existsSync(stray), false, "remove the stray " + stray + " before running the tests");
+    assert.equal(existsSync(stray), false, `remove the stray ${stray} before running the tests`);
     await withWorkspace(async (directory) => {
       await buildCrx({
         keyPath: join(directory, "key.pem"),
