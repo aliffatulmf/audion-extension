@@ -96,7 +96,7 @@ async function packWithChromium(browser, keyPath, workspace) {
 }
 
 async function crossCheckChromium(browser, archive, keyPath) {
-  const workspace = await mkdtemp(join(tmpdir(), "audio-muter-crosscheck-"));
+  const workspace = await mkdtemp(join(tmpdir(), "audion-crosscheck-"));
   try {
     const reference = await packWithChromium(browser, keyPath, workspace);
     const ours = parseCrx(archive);
@@ -261,8 +261,8 @@ function stopBrowser(pid, token) {
 }
 
 async function probeBrowser(browser, archive) {
-  const workspace = await mkdtemp(join(tmpdir(), "audio-muter-probe-"));
-  const token = "audio-muter-probe-" + Date.now();
+  const workspace = await mkdtemp(join(tmpdir(), "audion-probe-"));
+  const token = "audion-probe-" + Date.now();
   const profile = join(workspace, token);
   const port = 9300 + Math.floor(Math.random() * 500);
   const manifest = JSON.parse(await readFile(join(extension, "manifest.json"), "utf8"));
@@ -388,7 +388,7 @@ async function main() {
   }
 
   const manifest = JSON.parse(await readFile(join(extension, "manifest.json"), "utf8"));
-  const crxPath = options.crx ?? resolve(root, "dist", "audio-muter-" + manifest.version + ".crx");
+  const crxPath = options.crx ?? resolve(root, "dist", "audion-" + manifest.version + ".crx");
   const archive = await readFile(crxPath).catch(() => {
     throw new Error("Cannot read " + crxPath + "; run npm run build first");
   });

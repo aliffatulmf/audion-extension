@@ -1,6 +1,6 @@
-# Audio Muter
+# Audion
 
-Audio Muter applies locally configured audio rules to browser tabs in regular and authorized private windows.
+Audion applies locally configured audio rules to browser tabs in regular and authorized private windows.
 
 ## Language
 
@@ -41,7 +41,7 @@ The preference for keeping every accessible tab muted in every window, including
 Whether the browser currently mutes a tab.
 
 **Mute ownership**:
-The browser's attribution of the current mute to the user, Audio Muter, or another extension.
+The browser's attribution of the current mute to the user, Audion, or another extension.
 
 **Displayed URL**:
 The tab address as shown in the popup, truncated to 50 characters with a trailing ellipsis when shortened. It is a display projection of the tab's address, not a stored or logged value, and the popup shows only this projection, never the untruncated address.

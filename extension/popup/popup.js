@@ -37,7 +37,7 @@ let closing = false;
 
 async function request(message) {
   const response = await chrome.runtime.sendMessage(message);
-  if (!response?.ok) throw new Error(response?.error ?? "Audio Muter did not respond. Try again.");
+  if (!response?.ok) throw new Error(response?.error ?? "Audion did not respond. Try again.");
   return response.data;
 }
 

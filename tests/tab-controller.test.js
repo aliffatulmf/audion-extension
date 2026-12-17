@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createTabController, desiredMute } from "../extension/background/tab-controller.js";
 import { compileRules } from "../extension/core/rule-matcher.js";
 
-const extensionId = "audio-muter";
+const extensionId = "audion";
 const ownMute = { muted: true, reason: "extension", extensionId };
 const unmuted = { muted: false };
 const userMute = { muted: true, reason: "user" };

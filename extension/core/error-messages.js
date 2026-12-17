@@ -5,7 +5,7 @@ export const ERROR_MESSAGES = {
   incognitoAutoMuteSaveFailed: "Incognito Auto-Mute not saved. Try again.",
   muteAllSaveFailed: "Mute All Tabs not saved. Try again.",
   rulesLoadFailed: "Rules did not load. Close the popup. Open it again.",
-  popupLoadFailed: "Audio Muter did not load. Close the popup. Open it again.",
+  popupLoadFailed: "Audion did not load. Close the popup. Open it again.",
   staleChange: "Tab or rules changed. Try again.",
   refreshFailed: "Popup did not refresh.",
   tabUnavailable: "Current tab is not available.",

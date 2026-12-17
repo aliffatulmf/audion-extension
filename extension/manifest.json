@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Audio Muter",
+  "name": "Audion",
   "version": "0.2.0",
   "description": "Automatically mute tabs with local hostname, URL, and regular expression rules.",
   "permissions": ["tabs", "storage"],
@@ -10,7 +10,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Audio Muter",
+    "default_title": "Audion",
     "default_popup": "popup/popup.html",
     "default_icon": {
       "16": "assets/icons/icon-16.png",

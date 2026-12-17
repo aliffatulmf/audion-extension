@@ -12,12 +12,12 @@ const workerId = crypto.randomUUID();
 let backgroundError = "";
 
 function reportFailure(message) {
-  if (message !== backgroundError) console.warn("Audio Muter: " + message);
+  if (message !== backgroundError) console.warn("Audion: " + message);
   backgroundError = message;
 }
 
 function reportIconFailure() {
-  console.warn("Audio Muter: Could not update the tab audio icon.");
+  console.warn("Audion: Could not update the tab audio icon.");
 }
 
 let compiled;
@@ -208,7 +208,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       respond({ ok: true, data: await handleMessage(message) });
     } catch {
       const error = message?.type === "inspect" ? E.popupLoadFailed : E.ruleSaveFailed;
-      console.warn("Audio Muter: " + error);
+      console.warn("Audion: " + error);
       respond({ ok: false, error });
     }
   })();

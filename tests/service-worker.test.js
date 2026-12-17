@@ -25,7 +25,7 @@ async function waitFor(predicate, message = "The expected service worker effect 
 
 describe("popup saves", () => {
   it("dispatches saves, restores rules", async () => {
-    const id = "audio-muter-test";
+    const id = "audion-test";
     const popupUrl = "chrome-extension://" + id + "/popup/popup.html";
     const normal = {
       id: 1,
@@ -132,7 +132,7 @@ describe("popup saves", () => {
     await waitFor(() => privateTab.mutedInfo.muted);
     assert.equal(normal.mutedInfo.muted, false);
     tabs.onActivated.fire({ tabId: 1 });
-    await waitFor(() => titles.get(1) === "Audio Muter — Unmuted");
+    await waitFor(() => titles.get(1) === "Audion — Unmuted");
     assert.equal(icons.get(1), iconUrl("unmuted"));
 
     const newPrivateTab = {
@@ -265,12 +265,12 @@ describe("popup saves", () => {
       () =>
         !normal.mutedInfo.muted &&
         !privateTab.mutedInfo.muted &&
-        [1, 2].every((tabId) => titles.get(tabId) === "Audio Muter — Unmuted")
+        [1, 2].every((tabId) => titles.get(tabId) === "Audion — Unmuted")
     );
 
     normal.mutedInfo = { muted: true, reason: "user" };
     tabs.onUpdated.fire(1, { mutedInfo: normal.mutedInfo });
-    await waitFor(() => titles.get(1) === "Audio Muter — Muted" && icons.get(2) === iconUrl("unmuted"));
+    await waitFor(() => titles.get(1) === "Audion — Muted" && icons.get(2) === iconUrl("unmuted"));
     assert.equal(icons.get(1), iconUrl("muted"));
 
     const newTab = { id: 3, active: true };
@@ -282,7 +282,7 @@ describe("popup saves", () => {
     newTab.url = "https://new.test/";
     newTab.mutedInfo = { muted: false };
     tabs.onUpdated.fire(3, { url: newTab.url }, newTab);
-    await waitFor(() => titles.get(3) === "Audio Muter — Unmuted");
+    await waitFor(() => titles.get(3) === "Audion — Unmuted");
     assert.equal(icons.get(3), iconUrl("unmuted"));
 
     await popup({ type: "set-membership", kind: "url", enabled: true, tabId: 2, page: privateTab.url });
@@ -344,6 +344,6 @@ describe("delayed toolbar write", () => {
     await Promise.all([old, current]);
 
     assert.deepEqual(paths, [iconUrl("unmuted"), iconUrl("muted")]);
-    assert.deepEqual(titles, ["Audio Muter — Muted"]);
+    assert.deepEqual(titles, ["Audion — Muted"]);
   });
 });

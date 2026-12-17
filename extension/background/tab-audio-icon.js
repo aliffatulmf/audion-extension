@@ -1,7 +1,7 @@
 export const TAB_ICON_SIZES = [16, 24, 32];
 
-const MUTED_TITLE = "Audio Muter — Muted";
-const UNMUTED_TITLE = "Audio Muter — Unmuted";
+const MUTED_TITLE = "Audion — Muted";
+const UNMUTED_TITLE = "Audion — Unmuted";
 
 function iconPath(status) {
   return Object.freeze(

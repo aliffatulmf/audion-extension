@@ -15,7 +15,7 @@ import { deflateRawSync, inflateRawSync } from "node:zlib";
 const root = resolve(import.meta.dirname, "..");
 const defaultExtension = resolve(root, "extension");
 export const defaultOutDir = resolve(root, "dist");
-export const defaultKeyPath = resolve(defaultOutDir, "audio-muter.pem");
+export const defaultKeyPath = resolve(defaultOutDir, "audion.pem");
 
 const CRX_MAGIC = "Cr24";
 const CRX_VERSION = 3;
@@ -307,7 +307,7 @@ export async function buildCrx(options = {}) {
   const entries = readZipEntries(parseCrx(archive).payload);
   if (entries.length !== files.length) throw new Error("Packaged entry count does not match the extension");
 
-  const output = join(outDir, "audio-muter-" + manifest.version + ".crx");
+  const output = join(outDir, "audion-" + manifest.version + ".crx");
   await mkdir(outDir, { recursive: true });
   await writeFile(output, archive);
 

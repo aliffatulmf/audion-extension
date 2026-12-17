@@ -4,7 +4,7 @@ import { createTabController } from "../extension/background/tab-controller.js";
 import { compileRules } from "../extension/core/rule-matcher.js";
 
 const CALLS_PER_TAB = 4;
-const extensionId = "audio-muter";
+const extensionId = "audion";
 
 function harness({ tabCount = 20, rules = "unmatched.test", muted = false } = {}) {
   const records = new Map();
@@ -124,7 +124,7 @@ describe("toolbar icon call budget", () => {
     assert.equal(calls.setTitle, 2, "A changed tooltip is rewritten");
     assert.deepEqual(
       titles.map(({ title }) => title),
-      ["Audio Muter — Muted", "Audio Muter — Unmuted"]
+      ["Audion — Muted", "Audion — Unmuted"]
     );
   });
 });

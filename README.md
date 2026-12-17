@@ -1,6 +1,6 @@
-# Audio Muter
+# Audion
 
-Audio Muter is a Chrome and Edge extension that keeps tabs silent by rule. You
+Audion is a Chrome and Edge extension that keeps tabs silent by rule. You
 write the hostnames, URLs, or regular expressions you never want to hear, and
 every matching tab is muted as it loads, navigates, or as your rules change.
 
@@ -31,14 +31,14 @@ Enter one rule per line. Blank lines and lines starting with `#` are comments.
 
 1. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge.
 2. Enable **Developer mode**, choose **Load unpacked**, and select the [extension](extension/) directory. Nothing is hosted or published; the extension loads straight from this folder.
-3. Open Audio Muter from the toolbar. For private windows, open the extension's details and turn on **Allow in Incognito** or **Allow in InPrivate**.
+3. Open Audion from the toolbar. For private windows, open the extension's details and turn on **Allow in Incognito** or **Allow in InPrivate**.
 
 ### Let users install with `ExtensionInstallAllowlist`
 
-Use this option on managed Windows devices that permit self-hosted extensions. The allowlist exempts Audio Muter from an extension blocklist. Users still choose whether to install it and can remove it later. For [self-hosted Edge extensions](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-manage-extensions-webstore), Windows must be joined to Active Directory, including hybrid join. Microsoft Entra join alone is insufficient.
+Use this option on managed Windows devices that permit self-hosted extensions. The allowlist exempts Audion from an extension blocklist. Users still choose whether to install it and can remove it later. For [self-hosted Edge extensions](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-manage-extensions-webstore), Windows must be joined to Active Directory, including hybrid join. Microsoft Entra join alone is insufficient.
 
-1. Run `npm run build` and copy the printed extension ID. Keep `dist/audio-muter.pem` private and reuse it for future builds so the ID stays the same.
-2. Host the generated `dist/audio-muter-<version>.crx` and a page linking to it in a dedicated HTTPS directory you control. Serve the CRX as `application/x-chrome-extension`. [Chromium requires both the linking page and the CRX URL to match allowed sources](https://chromium.googlesource.com/chromium/src/+/HEAD/components/policy/resources/templates/policy_definitions/Extensions/ExtensionInstallSources.yaml).
+1. Run `npm run build` and copy the printed extension ID. Keep `dist/audion.pem` private and reuse it for future builds so the ID stays the same.
+2. Host the generated `dist/audion-<version>.crx` and a page linking to it in a dedicated HTTPS directory you control. Serve the CRX as `application/x-chrome-extension`. [Chromium requires both the linking page and the CRX URL to match allowed sources](https://chromium.googlesource.com/chromium/src/+/HEAD/components/policy/resources/templates/policy_definitions/Extensions/ExtensionInstallSources.yaml).
 3. As an administrator, use the registry base for your browser.
 
    | Browser | Registry base                           | Policy page       |
@@ -48,30 +48,30 @@ Use this option on managed Windows devices that permit self-hosted extensions. T
 
    Under that base, add a string value (`REG_SZ`) in each subkey below. Use the next unused number as the value name in each list, starting with `1`. Preserve existing entries.
 
-   | Subkey                      | Value data                                                                    |
-   | --------------------------- | ----------------------------------------------------------------------------- |
-   | `ExtensionInstallAllowlist` | The 32-character extension ID alone, with no update URL                       |
-   | `ExtensionInstallSources`   | `https://extensions.example.com/audio-muter/*` with your actual host and path |
+   | Subkey                      | Value data                                                               |
+   | --------------------------- | ------------------------------------------------------------------------ |
+   | `ExtensionInstallAllowlist` | The 32-character extension ID alone, with no update URL                  |
+   | `ExtensionInstallSources`   | `https://extensions.example.com/audion/*` with your actual host and path |
 
-4. Open the policy page, select **Reload policies**, and verify both entries appear without errors. Open the hosted page, click the CRX link, and confirm installation. Check for Audio Muter on `chrome://extensions` or `edge://extensions`.
+4. Open the policy page, select **Reload policies**, and verify both entries appear without errors. Open the hosted page, click the CRX link, and confirm installation. Check for Audion on `chrome://extensions` or `edge://extensions`.
 
 ### Install automatically with `ExtensionInstallForcelist`
 
 This installs a packaged copy without Developer mode and without a web server. The policy only accepts an off-store extension on a managed device: Windows joined to Active Directory or Microsoft Entra, or enrolled in Chrome Enterprise Core, and macOS managed by MDM or a domain.
 
-1. Run `npm run build`. It prints the extension ID and writes `dist/audio-muter-<version>.crx`. The `audio-muter.pem` signing key it reuses sits in the same `dist/` folder; keep it, because a different key means a different ID.
+1. Run `npm run build`. It prints the extension ID and writes `dist/audion-<version>.crx`. The `audion.pem` signing key it reuses sits in the same `dist/` folder; keep it, because a different key means a different ID.
 2. Copy the archive where the policy will read it, then save an update manifest next to it, replacing the ID and the file path:
 
    ```xml
    <?xml version='1.0' encoding='UTF-8'?>
    <gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>
      <app appid='<extension ID from step 1>'>
-       <updatecheck codebase='file:///C:/audio-muter/audio-muter-<version from manifest.json>.crx' version='<version from manifest.json>' />
+       <updatecheck codebase='file:///C:/audion/audion-<version from manifest.json>.crx' version='<version from manifest.json>' />
      </app>
    </gupdate>
    ```
 
-3. Add the policy as a string value named `1`, holding `<extension ID>;file:///C:/audio-muter/updates.xml`:
+3. Add the policy as a string value named `1`, holding `<extension ID>;file:///C:/audion/updates.xml`:
 
    | Browser | Registry key                                                      |
    | ------- | ----------------------------------------------------------------- |

@@ -9,7 +9,7 @@ const root = resolve(import.meta.dirname, "..");
 const extension = resolve(root, "extension");
 
 async function withWorkspace(run) {
-  const directory = await mkdtemp(join(tmpdir(), "audio-muter-crx-"));
+  const directory = await mkdtemp(join(tmpdir(), "audion-crx-"));
   try {
     return await run(directory);
   } finally {

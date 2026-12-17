@@ -39,7 +39,7 @@ describe("lifecycle memory", function () {
           };
         },
       },
-      "audio-muter-test",
+      "audion-test",
       {
         async readPolicy() {
           return {

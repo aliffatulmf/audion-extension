@@ -1,4 +1,4 @@
-# Working on Audio Muter
+# Working on Audion
 
 - Use [GLOSSARY.md](GLOSSARY.md) for domain terms and record durable trade-offs in [docs/adr](docs/adr).
 - `.agents/skills` is gitignored; restore the pinned skills with `npx skills install` after a fresh clone.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createTabEvents } from "../extension/background/tab-events.js";
 
-const EXTENSION_ID = "audio-muter-test";
+const EXTENSION_ID = "audion-test";
 const EVENTS = ["onCreated", "onActivated", "onUpdated", "onReplaced", "onRemoved"];
 
 function event() {
