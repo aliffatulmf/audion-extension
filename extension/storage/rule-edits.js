@@ -38,20 +38,22 @@ export function editTextareaText(stored, shown) {
   if (!stored.includes("\r")) return shown;
   const normalized = stored.replace(/\r\n|\r/gu, "\n");
   const edit = textEdit(normalized, shown);
-  let start = edit.start;
-  let end = edit.end;
-  const separator = stored.match(/\r\n|\n|\r/u)[0];
-  for (const match of normalized.matchAll(/\n/gu)) {
-    const index = match.index;
-    if (index >= edit.end) break;
-    const actual = index + end - edit.end;
-    if (stored.slice(actual, actual + 2) !== "\r\n") continue;
-    if (index < edit.start) start += 1;
-    end += 1;
+  const boundaries = [0];
+  for (let index = 0; index < stored.length;) {
+    index += stored[index] === "\r" && stored[index + 1] === "\n" ? 2 : 1;
+    boundaries.push(index);
   }
-  return applyTextEdit(stored, {
-    start,
-    end,
-    insert: edit.insert.replaceAll("\n", separator),
-  });
+  const start = boundaries[edit.start];
+  const end = boundaries[edit.end];
+  const separator = stored.match(/\r\n|\n|\r/u)[0];
+  let insert = edit.insert.replaceAll("\n", separator);
+  const left = stored[start - 1];
+  const right = stored[end];
+  if (insert === "") {
+    if (left === "\r" && right === "\n") insert = "\n";
+  } else {
+    if (left === "\r" && insert.startsWith("\n")) insert = "\r" + insert;
+    if (right === "\n" && insert.endsWith("\r")) insert += "\n";
+  }
+  return applyTextEdit(stored, { start, end, insert });
 }

@@ -345,5 +345,6 @@ describe("edit merging", () => {
     assert.equal(mergeRuleText("abcd", "aXXd", "abYd"), null);
     assert.equal(editTextareaText("a\r\nb\rc\n", "a\nnew\nb\nc\n"), "a\r\nnew\r\nb\rc\n");
     assert.equal(editTextareaText("a\r\nb\rc\n", "a\nc\n"), "a\r\nc\n");
+    assert.equal(editTextareaText("a\rb\nc\r\n", "a\n\n\nc\n"), "a\r\r\n\nc\r\n");
   });
 });
