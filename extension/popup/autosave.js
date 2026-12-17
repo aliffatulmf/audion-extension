@@ -134,14 +134,6 @@ export function createAutosave({ send, onStatus, onApplied, onRender, onSettled,
       if (!stagingFailed) return Promise.resolve();
       return stage(pendingEdit);
     },
-    reset(text) {
-      editor = createEditorSession(text);
-      pendingEdit = null;
-      localTextWins = false;
-      stagingFailed = false;
-      applyingFailed = false;
-      onRender();
-    },
     adopt(text) {
       editor.acknowledgedText = text;
       if (pendingEdit && pendingEdit.text === text && !stagingFailed) pendingEdit = null;
