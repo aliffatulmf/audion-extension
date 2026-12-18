@@ -53,10 +53,10 @@ Without mise, any Node 22 or newer works: skip `mise install` and run `npm insta
 npm run build
 ```
 
-This emits two outputs in one run:
+Outputs:
 
-- `dist/unpacked/` — the transpiled extension, ready to load in a browser.
-- `dist/packed/audion-<version>.crx` with `audion-<version>.pem` beside it — the signed CRX3 archive and its signing key.
+- `dist/unpacked/` — extension to load in the browser.
+- `dist/packed/audion-<version>.crx` and `audion-<version>.pem` — signed archive and its key.
 
 ### Load it in the browser
 
