@@ -53,18 +53,18 @@ Without mise, any Node 22 or newer works: skip `mise install` and run `npm insta
 npm run build
 ```
 
-Outputs:
+The command writes two outputs:
 
-- `dist/unpacked/` — extension to load in the browser.
-- `dist/packed/audion-<version>.crx` and `audion-<version>.pem` — signed archive and its key.
+- `dist/unpacked/` - the extension to load in the browser.
+- `dist/packed/audion-<version>.crx` and `audion-<version>.pem` - the signed archive and its key.
 
-### Load it in the browser
+### Load in the browser
 
-1. Open `chrome://extensions` (or `edge://extensions`).
-2. Turn on **Developer mode**.
-3. Choose **Load unpacked** and select `dist/unpacked`.
+1. Open `chrome://extensions` or `edge://extensions`.
+2. Enable **Developer mode**.
+3. Click **Load unpacked** and select `dist/unpacked`.
 
-Load `dist/unpacked`, not `extension/`: the sources are TypeScript, and the browser does not strip types. Re-run `npm run build` after a change, then reload the extension.
+Load `dist/unpacked`, not `extension/`. The sources are TypeScript, and the browser does not strip types. After a change, run `npm run build` and reload the extension.
 
 ### Checks
 
@@ -73,6 +73,17 @@ npm run check          # static checks, typecheck, lint, format, unit tests
 npm run build:verify   # verify the packed CRX against a real Chrome or Edge
 ```
 
-`npm run build:verify` re-packs the sources with the browser's own packer, compares the header and signature, then loads the payload and probes the service worker. It needs Chrome or Edge installed. The other scripts are `npm test`, `npm run typecheck`, `npm run lint`, `npm run fmt:style`, and `npm run icons` (regenerates the toolbar icons).
+`npm run build:verify` repacks the sources with the browser's own packer. It compares the header and signature, loads the payload, and probes the service worker. It needs Chrome or Edge.
 
-Keep `dist/packed/audion-<version>.pem`: it is the extension identity, and the ID derived from it is what an existing install keeps its rules under. When you bump the manifest version, rename the key to the new version's name so the identity carries over.
+<details>
+<summary>Other scripts</summary>
+
+| Script              | Runs                               |
+| ------------------- | ---------------------------------- |
+| `npm test`          | Unit tests                         |
+| `npm run typecheck` | `tsc` over the extension and tests |
+| `npm run lint`      | oxlint                             |
+| `npm run fmt:style` | oxfmt, rewrites files              |
+| `npm run icons`     | Regenerates the toolbar icons      |
+
+</details>
