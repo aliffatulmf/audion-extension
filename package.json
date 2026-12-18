@@ -4,16 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/compile.js",
-    "build:verify": "node scripts/verify.js",
-    "check": "node scripts/check.js && npm run typecheck && npm run fmt:style:check && npm test",
+    "build": "node scripts/compile.ts",
+    "build:verify": "node scripts/verify.ts",
+    "check": "node scripts/check.ts && npm run typecheck && npm run lint && npm run fmt:style:check && npm test",
+    "lint": "oxlint .",
     "fmt:style": "oxfmt .",
     "fmt:style:check": "oxfmt --check .",
     "test": "node --expose-gc ./node_modules/mocha/bin/mocha.js \"tests/*.test.ts\" --ignore \"tests/rule-performance.test.ts\"",
     "test:mem": "node --expose-gc ./node_modules/mocha/bin/mocha.js tests/memory.test.ts",
     "test:perf": "node ./node_modules/mocha/bin/mocha.js tests/rule-performance.test.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p tests/tsconfig.json",
-    "icons": "node scripts/make-icons.js",
+    "icons": "node scripts/make-icons.ts",
     "fix": "ultracite fix"
   },
   "devDependencies": {

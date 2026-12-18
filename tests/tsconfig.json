@@ -8,5 +8,5 @@
     "noUncheckedIndexedAccess": false,
     "allowJs": true
   },
-  "include": ["./**/*.ts", "../extension/**/*.ts", "../scripts/**/*.js"]
+  "include": ["./**/*.ts", "../extension/**/*.ts", "../scripts/**/*.js", "../scripts/**/*.ts"]
 }
