@@ -207,17 +207,24 @@ const cdpEvaluate = (url: string, expression: string, timeout = 20_000): Promise
       socket.close();
     };
     socket.addEventListener("open", () => {
-      socket.send(
-        JSON.stringify({
-          id: 1,
-          method: "Runtime.evaluate",
-          params: { expression, awaitPromise: true, returnByValue: true },
-        })
-      );
+      // Runtime.enable answers only once the worker's execution context exists,
+      // and the extension APIs (chrome.*) are not installed before that. Evaluating
+      // on socket open alone races the bindings and can hang on a pending promise.
+      socket.send(JSON.stringify({ id: 1, method: "Runtime.enable" }));
     });
     socket.addEventListener("message", (event) => {
       const message = JSON.parse(event.data);
-      if (message.id !== 1) {
+      if (message.id === 1) {
+        socket.send(
+          JSON.stringify({
+            id: 2,
+            method: "Runtime.evaluate",
+            params: { expression, awaitPromise: true, returnByValue: true },
+          })
+        );
+        return;
+      }
+      if (message.id !== 2) {
         return;
       }
       if (message.error) {
@@ -431,6 +438,15 @@ const probeBrowser = async (browser: string, archive: Buffer): Promise<BrowserPr
     const probe = (await cdpEvaluate(
       worker.webSocketDebuggerUrl!,
       `(async () => {
+        // The worker target can be attached before the extension APIs are
+        // installed, so wait for the bindings the probe actually uses.
+        const deadline = Date.now() + 10_000;
+        while (!(globalThis.chrome?.runtime?.id && chrome.tabs?.onUpdated && chrome.storage?.local)) {
+          if (Date.now() > deadline) {
+            throw new Error("The extension APIs never became available");
+          }
+          await new Promise((wait) => setTimeout(wait, 100));
+        }
         const manifest = chrome.runtime.getManifest();
         const marker = "__verify-crx-" + Date.now();
         await chrome.storage.local.set({ [marker]: "ok" });
