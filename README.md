@@ -29,3 +29,45 @@ Audion is a Chromium-based extension. It mutes tabs by hostname, URL, or regex r
 - No telemetry. Audion collects no analytics, usage data, or crash reports, and it has no tracking.
 - Audion keeps raw tab URLs and rules out of the log. The popup shows only a shortened URL.
 - Audion saves only your rules, recovered drafts, the **Mute All Tabs** preference, and the **Incognito Auto-Mute** preference.
+
+## Development
+
+Audion needs **Node.js 22 or newer**. There is no runtime dependency: npm only installs the build and test tooling.
+
+### Setup
+
+```sh
+git clone https://github.com/aliffatulmf/auto-muter.git audion
+cd audion
+npm install
+```
+
+### Build
+
+```sh
+npm run build
+```
+
+This emits two outputs in one run:
+
+- `dist/unpacked/` — the transpiled extension, ready to load in a browser.
+- `dist/packed/audion-<version>.crx` with `audion-<version>.pem` beside it — the signed CRX3 archive and its signing key.
+
+### Load it in the browser
+
+1. Open `chrome://extensions` (or `edge://extensions`).
+2. Turn on **Developer mode**.
+3. Choose **Load unpacked** and select `dist/unpacked`.
+
+Load `dist/unpacked`, not `extension/`: the sources are TypeScript, and the browser does not strip types. Re-run `npm run build` after a change, then reload the extension.
+
+### Checks
+
+```sh
+npm run check          # static checks, typecheck, lint, format, unit tests
+npm run build:verify   # verify the packed CRX against a real Chrome or Edge
+```
+
+`npm run build:verify` re-packs the sources with the browser's own packer, compares the header and signature, then loads the payload and probes the service worker. It needs Chrome or Edge installed. The other scripts are `npm test`, `npm run typecheck`, `npm run lint`, `npm run fmt:style`, and `npm run icons` (regenerates the toolbar icons).
+
+Keep `dist/packed/audion-<version>.pem`: it is the extension identity, and the ID derived from it is what an existing install keeps its rules under. When you bump the manifest version, rename the key to the new version's name so the identity carries over.
