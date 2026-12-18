@@ -1,5 +1,5 @@
 {
-  "//": "Type-checks the TypeScript sources under extension/. Nothing is emitted: the browser keeps loading the .js files until the migration cleanup.",
+  "//": "Type-checks the TypeScript sources under extension/. Nothing is emitted here: scripts/emit.ts transpiles them into dist/unpacked/ for the browser.",
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],

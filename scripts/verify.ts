@@ -7,10 +7,10 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { Readable, Writable } from "node:stream";
 
-import { defaultKeyPath, parseCrx, readZipEntries, signatureMessage, verifyCrx } from "./compile.ts";
+import { parseCrx, readZipEntries, signatureMessage, verifyCrx, versionedKeyPath } from "./compile.ts";
 
 const root = resolve(import.meta.dirname, "..");
-const extension = resolve(root, "extension");
+const extension = resolve(root, "dist", "unpacked");
 const SKIPPED_FILES = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
 const PIPE_MESSAGE_TERMINATOR = "\0";
 export const BROWSER_CANDIDATES = [
@@ -67,10 +67,13 @@ interface ResolveSigningKeyOptions {
 
 export const resolveSigningKey = ({
   explicit,
-  defaultKey = defaultKeyPath,
+  defaultKey,
   exists = existsSync,
 }: ResolveSigningKeyOptions = {}): string => {
   const keyPath = explicit ?? defaultKey;
+  if (!keyPath) {
+    throw new Error("No signing key path; pass --key or run npm run build first");
+  }
   if (!exists(keyPath)) {
     throw new Error(
       `No signing key at ${
@@ -98,6 +101,7 @@ const note = (label: string, value: string): void => {
 
 const sourceFiles = async (directory: string): Promise<Map<string, Buffer>> => {
   const files = new Map<string, Buffer>();
+  const artifacts = resolve(directory, "..", "packed");
   for (const entry of await readdir(directory, {
     recursive: true,
     withFileTypes: true,
@@ -105,11 +109,15 @@ const sourceFiles = async (directory: string): Promise<Map<string, Buffer>> => {
     if (!entry.isFile() || SKIPPED_FILES.has(entry.name)) {
       continue;
     }
-    const name = relative(directory, resolve(entry.parentPath, entry.name)).split(sep).join("/");
+    const path = resolve(entry.parentPath, entry.name);
+    if (path.startsWith(artifacts + sep)) {
+      continue;
+    }
+    const name = relative(directory, path).split(sep).join("/");
     if (name.endsWith(".pem")) {
       continue;
     }
-    files.set(name, await readFile(join(directory, name)));
+    files.set(name, await readFile(path));
   }
   return files;
 };
@@ -551,7 +559,7 @@ const main = async (): Promise<void> => {
   }
 
   const manifest = JSON.parse(await readFile(join(extension, "manifest.json"), "utf-8"));
-  const crxPath = options.crx ?? resolve(root, "build", `audion-${manifest.version}.crx`);
+  const crxPath = options.crx ?? resolve(root, "dist", "packed", `audion-${manifest.version}.crx`);
   const archive = await readFile(crxPath).catch(() => {
     throw new Error(`Cannot read ${crxPath}; run npm run build first`);
   });
@@ -573,7 +581,7 @@ const main = async (): Promise<void> => {
   for (const entry of packed) {
     assert.deepEqual(entry.data, sources.get(entry.name), `Packaged copy of ${entry.name} is stale`);
   }
-  note("Contents", `all ${packed.length} entries match extension/`);
+  note("Contents", `all ${packed.length} entries match ${basename(extension)}/`);
 
   const browser = resolveBrowser({
     browser: pickBrowser({ explicit: options.browser }),
@@ -590,7 +598,10 @@ const main = async (): Promise<void> => {
   if (options.skipChromium) {
     note("Chromium cross-check", "skipped");
   } else {
-    const keyPath = resolveSigningKey({ explicit: options.keyPath });
+    const keyPath = resolveSigningKey({
+      explicit: options.keyPath,
+      defaultKey: versionedKeyPath(resolve(root, "dist", "packed"), manifest.version),
+    });
     const bytes = await crossCheckChromium(browser, archive, keyPath);
     note("Chromium cross-check", `header and signature match ${label} (${bytes} byte payload)`);
   }

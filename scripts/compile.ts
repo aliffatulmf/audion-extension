@@ -12,9 +12,11 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 
 const root = resolve(import.meta.dirname, "..");
-const defaultExtension = resolve(root, "extension");
-export const defaultOutDir = resolve(root, "build");
-export const defaultKeyPath = resolve(defaultOutDir, "audion.pem");
+const defaultExtension = resolve(root, "dist", "unpacked");
+export const defaultOutDir = resolve(root, "dist", "packed");
+// The key is named after the extension version, so it changes on a version bump.
+export const versionedKeyPath = (outDir: string, version: string): string =>
+  resolve(outDir, `audion-${version}.pem`);
 
 const CRX_MAGIC = "Cr24";
 const CRX_VERSION = 3;
@@ -296,7 +298,7 @@ interface CollectedFile {
   mtime: Date;
 }
 
-const collectFiles = async (directory: string): Promise<CollectedFile[]> => {
+const collectFiles = async (directory: string, skip: string): Promise<CollectedFile[]> => {
   const files: CollectedFile[] = [];
   for (const entry of await readdir(directory, {
     recursive: true,
@@ -306,6 +308,9 @@ const collectFiles = async (directory: string): Promise<CollectedFile[]> => {
       continue;
     }
     const path = join(entry.parentPath, entry.name);
+    if (path.startsWith(skip + sep)) {
+      continue;
+    }
     const name = relative(directory, path).split(sep).join("/");
     if (SKIPPED_FILES.has(entry.name) || name.endsWith(".pem")) {
       continue;
@@ -410,7 +415,6 @@ export interface BuildSummary {
 
 export const buildCrx = async (options: BuildOptions = {}): Promise<BuildSummary> => {
   const extensionDir = options.extensionDir ?? defaultExtension;
-  const keyPath = options.keyPath ?? defaultKeyPath;
   const outDir = options.outDir ?? defaultOutDir;
 
   if (options.verify ?? true) {
@@ -440,7 +444,9 @@ export const buildCrx = async (options: BuildOptions = {}): Promise<BuildSummary
     throw new Error("manifest.json has no version");
   }
 
-  const files = await collectFiles(extensionDir);
+  const keyPath = options.keyPath ?? versionedKeyPath(outDir, manifest.version);
+
+  const files = await collectFiles(extensionDir, outDir);
   if (!files.some((file) => file.name === "manifest.json")) {
     throw new Error("manifest.json is missing");
   }

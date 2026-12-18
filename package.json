@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/compile.ts",
+    "build": "node scripts/emit.ts && node scripts/compile.ts",
     "build:verify": "node scripts/verify.ts",
     "check": "node scripts/check.ts && npm run typecheck && npm run lint && npm run fmt:style:check && npm test",
     "lint": "oxlint .",

@@ -8,7 +8,7 @@ import {
   pickBrowser,
   resolveBrowser,
   resolveSigningKey,
-} from "../scripts/verify.js";
+} from "../scripts/verify.ts";
 
 const CHROME_64 = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const CHROME_32 = "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe";
@@ -107,10 +107,10 @@ describe("signing key resolution", () => {
     );
     assert.equal(
       resolveSigningKey({
-        defaultKey: "C:/dist/audion.pem",
-        exists: (path) => path === "C:/dist/audion.pem",
+        defaultKey: "C:/dist/packed/audion-0.2.2.pem",
+        exists: (path) => path === "C:/dist/packed/audion-0.2.2.pem",
       } as never),
-      "C:/dist/audion.pem"
+      "C:/dist/packed/audion-0.2.2.pem"
     );
   });
 
