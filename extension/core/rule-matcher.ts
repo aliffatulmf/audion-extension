@@ -119,7 +119,7 @@ export const setRuleMembership = (
     return text;
   }
 
-  const segments = text.split(/(\r\n|\n|\r)/u);
+  const segments = text.split(/(?<lineBreak>\r\n|\n|\r)/u);
   let result = "";
   for (let index = 0; index < segments.length; index += 2) {
     if (!matchingLines.has(index / 2)) {

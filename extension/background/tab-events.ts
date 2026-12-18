@@ -4,25 +4,25 @@ import type { TabController, TabSnapshot } from "./tab-controller.ts";
 
 export interface TabEventSources {
   onCreated: {
-    addListener(callback: (tab: TabSnapshot) => void): void;
+    addListener: (callback: (tab: TabSnapshot) => void) => void;
   };
   onActivated: {
-    addListener(callback: (activeInfo: { tabId: number }) => void): void;
+    addListener: (callback: (activeInfo: { tabId: number }) => void) => void;
   };
   onUpdated: {
-    addListener(
+    addListener: (
       callback: (
         tabId: number,
         changeInfo: { url?: string; mutedInfo?: { muted?: boolean; extensionId?: string } },
         tab: TabSnapshot
       ) => void
-    ): void;
+    ) => void;
   };
   onReplaced: {
-    addListener(callback: (addedTabId: number, removedTabId: number) => void): void;
+    addListener: (callback: (addedTabId: number, removedTabId: number) => void) => void;
   };
   onRemoved: {
-    addListener(callback: (tabId: number) => void): void;
+    addListener: (callback: (tabId: number) => void) => void;
   };
 }
 
@@ -78,10 +78,11 @@ export const createTabEvents = ({
     }
 
     void shouldRemute(tab)
-      .then((required) => {
+      .then(async (required) => {
         if (required) {
-          return controller.reconcileTab(id);
+          await controller.reconcileTab(id);
         }
+        return required;
       })
       .catch(() => reportFailure(E.mutePreferenceReadFailed));
   };

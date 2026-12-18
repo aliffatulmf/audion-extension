@@ -57,19 +57,19 @@ interface AutosaveOptions {
 }
 
 export interface Autosave {
-  save(edit: { base: string; text: string }): Promise<void>;
-  flush(): Promise<boolean>;
-  flushUnqueued(): Promise<boolean>;
-  run<T>(operation: () => Promise<T>): Promise<T>;
-  retry(): Promise<void>;
-  adopt(text: string): void;
+  save: (edit: { base: string; text: string }) => Promise<void>;
+  flush: () => Promise<boolean>;
+  flushUnqueued: () => Promise<boolean>;
+  run: <T>(operation: () => Promise<T>) => Promise<T>;
+  retry: () => Promise<void>;
+  adopt: (text: string) => void;
   readonly active: number;
   readonly applying: boolean;
   readonly pendingEdit: PendingEdit | null;
   readonly localTextWins: boolean;
 }
 
-const noop = (): void => {};
+const noop = (): void => undefined;
 
 const createEditorSession = (text = ""): EditorSession => ({
   id: crypto.randomUUID(),
@@ -99,7 +99,7 @@ export const createAutosave = ({
     active += 1;
     onRender();
     const result = chain.then(operation);
-    chain = result.then(noop, noop);
+    chain = result.then(noop).catch(noop);
     return result.finally(() => {
       active -= 1;
       onRender();
@@ -107,7 +107,9 @@ export const createAutosave = ({
   };
 
   const flushUnqueued = async (): Promise<boolean> => {
+    // Each round awaits the stages queued so far; staging can add more.
     while (stagesInFlight.size) {
+      // oxlint-disable-next-line no-await-in-loop -- drains a set that grows while awaiting
       await Promise.all(stagesInFlight);
     }
     if (stagingFailed) {
@@ -161,42 +163,40 @@ export const createAutosave = ({
     }
   };
 
-  const flush = (): Promise<boolean> =>
-    run(flushUnqueued).then(
-      (applied) => {
-        onSettled();
-        return applied;
-      },
-      () => {
-        onSettled();
-        return false;
-      }
-    );
+  const flush = async (): Promise<boolean> => {
+    try {
+      return await run(flushUnqueued);
+    } catch {
+      return false;
+    } finally {
+      onSettled();
+    }
+  };
 
   const stage = (edit: PendingEdit): Promise<void> => {
-    const operation: Promise<void> = send({ type: "stage-edit", ...edit })
-      .then(
-        () => {
-          if (pendingEdit !== edit) {
-            return;
-          }
-          stagingFailed = false;
-          editor.acknowledgedText = edit.text;
-          if (isDeferred()) {
-            onStatus(LEAVE_TO_SAVE);
-          } else {
-            void flush();
-          }
-        },
-        () => {
-          if (pendingEdit !== edit) {
-            return;
-          }
+    const stageEdit = async (): Promise<void> => {
+      try {
+        await send({ type: "stage-edit", ...edit });
+      } catch {
+        if (pendingEdit === edit) {
           stagingFailed = true;
           onStatus(E.stagedEditSaveFailed, { error: true, retry: true });
         }
-      )
-      .finally(() => stagesInFlight.delete(operation));
+        return;
+      }
+      if (pendingEdit !== edit) {
+        return;
+      }
+      stagingFailed = false;
+      editor.acknowledgedText = edit.text;
+      if (isDeferred()) {
+        onStatus(LEAVE_TO_SAVE);
+      } else {
+        void flush();
+      }
+    };
+
+    const operation: Promise<void> = stageEdit().finally(() => stagesInFlight.delete(operation));
     stagesInFlight.add(operation);
     return operation;
   };
@@ -228,7 +228,7 @@ export const createAutosave = ({
     save({ base, text }) {
       const edit: PendingEdit = {
         editorId: editor.id,
-        sequence: ++editor.sequence,
+        sequence: (editor.sequence += 1),
         base,
         fallbackBase: editor.acknowledgedText,
         text,

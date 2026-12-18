@@ -23,10 +23,10 @@ export const truncateUrlForDisplay = (value: string, max = DISPLAY_URL_MAX_LENGT
   return `${cut}…`;
 };
 
-export const hostnameKey = (hostname: string): string => hostname.toLowerCase().replace(/\.$/, "");
+export const hostnameKey = (hostname: string): string => hostname.toLowerCase().replace(/\.$/u, "");
 
 export const isIpHostname = (hostname: string): boolean =>
-  hostname.startsWith("[") || /^\d+\.\d+\.\d+\.\d+$/.test(hostname);
+  hostname.startsWith("[") || /^\d+\.\d+\.\d+\.\d+$/u.test(hostname);
 
 export const parseHostname = (value: string): string | null => {
   if (/[\s/%\\?#@]/u.test(value)) {
@@ -41,7 +41,7 @@ export const parseHostname = (value: string): string | null => {
   if (isIpHostname(hostname)) {
     return hostname;
   }
-  return hostname.split(".").every((label) => /^[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?$/.test(label))
+  return hostname.split(".").every((label) => /^[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?$/u.test(label))
     ? hostname
     : null;
 };

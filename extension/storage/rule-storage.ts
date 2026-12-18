@@ -17,8 +17,8 @@ export interface RuleState {
 }
 
 export interface StorageArea {
-  get<T>(key: string): Promise<Record<string, T>>;
-  set(values: Record<string, unknown>): Promise<void>;
+  get: <T>(key: string) => Promise<Record<string, T>>;
+  set: (values: Record<string, unknown>) => Promise<void>;
 }
 
 export interface StagedEdit {
@@ -84,6 +84,9 @@ const sameDrafts = (before: RuleDraft[], after: RuleDraft[]): boolean =>
     return other?.id === id && other.text === text;
   });
 
+// The queue only needs to know when the previous write settled, not its value.
+const ignore = (): void => undefined;
+
 const diffState = (before: RuleState, after: RuleState) => {
   const rules = before.text !== after.text;
   const incognitoAutoMute = before.incognitoAutoMute !== after.incognitoAutoMute;
@@ -129,17 +132,14 @@ export const createRuleStorage = (
     await area.set({ [PENDING_EDITS_KEY]: pending });
   };
 
-  function serialize<T>(operation: () => T | Promise<T>): Promise<T> {
+  const serialize = <T>(operation: () => T | Promise<T>): Promise<T> => {
     const result = queue.then(async () => {
       state ??= await load();
       return operation();
     });
-    queue = result.then(
-      () => {},
-      () => {}
-    );
+    queue = result.then(ignore).catch(ignore);
     return result;
-  }
+  };
 
   const commit = async (options: CommitOptions = {}): Promise<RuleState> => {
     const current = requireState();
@@ -163,8 +163,10 @@ export const createRuleStorage = (
     }
     if (clearPendingEditor !== undefined) {
       const pending = await loadPending();
-      delete pending[clearPendingEditor];
-      values[PENDING_EDITS_KEY] = pending;
+      const remaining = Object.fromEntries(
+        Object.entries(pending).filter(([editorId]) => editorId !== clearPendingEditor)
+      );
+      values[PENDING_EDITS_KEY] = remaining;
     }
     await area.set(values);
     state = next;
@@ -246,7 +248,8 @@ export const createRuleStorage = (
 
   const applyStagedEdit = (editorId: string): Promise<ApplyStagedEditResult> =>
     serialize(async () => {
-      const staged = stagedEdits.get(editorId) ?? (await loadPending())[editorId];
+      const pending = await loadPending();
+      const staged = stagedEdits.get(editorId) ?? pending[editorId];
       const current = requireState();
       if (!staged) {
         return { applied: false, state: current };
@@ -285,9 +288,9 @@ export const createRuleStorage = (
     serialize(async () => commit({ text: await transform(requireState().text) }));
 
   const setIncognitoAutoMute = (incognitoAutoMute: boolean): Promise<RuleState> =>
-    serialize(async () => commit({ incognitoAutoMute }));
+    serialize(() => commit({ incognitoAutoMute }));
 
-  const setMuteAll = (muteAll: boolean): Promise<RuleState> => serialize(async () => commit({ muteAll }));
+  const setMuteAll = (muteAll: boolean): Promise<RuleState> => serialize(() => commit({ muteAll }));
 
   const resolveDraft = ({
     draftId,

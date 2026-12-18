@@ -3,7 +3,7 @@ import { compileRules, setRuleMembership } from "../core/rule-matcher.ts";
 import type { CompiledRules } from "../core/rule-matcher.ts";
 import { parseWebUrl } from "../core/url-utils.ts";
 import { createRuleStorage, RULE_STORAGE_KEY } from "../storage/rule-storage.ts";
-import type { StagedEditInput } from "../storage/rule-storage.ts";
+import type { RuleState, StagedEditInput } from "../storage/rule-storage.ts";
 import { createTabAudioIcon } from "./tab-audio-icon.ts";
 import { createTabController } from "./tab-controller.ts";
 import { createTabEvents } from "./tab-events.ts";
@@ -78,6 +78,7 @@ void (async () => {
     const recovered = await storage.recoverStagedEdits();
     for (const editorId of recovered) {
       try {
+        // oxlint-disable-next-line no-await-in-loop -- edits must apply in recovery order
         await storage.applyStagedEdit(editorId);
       } catch {
         reportFailure(E.recoveredEditApplyFailed);
@@ -127,6 +128,31 @@ const validEdit = (message: WorkerMessage): message is WorkerMessage & StagedEdi
   typeof message.fallbackBase === "string" &&
   typeof message.text === "string";
 
+const setMembership = async (message: WorkerMessage): Promise<{ state: RuleState; stale: boolean }> => {
+  const { tabId, page, kind, enabled } = message;
+  if (
+    typeof tabId !== "number" ||
+    !Number.isInteger(tabId) ||
+    typeof page !== "string" ||
+    typeof enabled !== "boolean" ||
+    (kind !== "hostname" && kind !== "url")
+  ) {
+    throw new Error("Invalid rule change.");
+  }
+
+  let stale = false;
+  const state = await storage.update(async (text) => {
+    const tab = await chrome.tabs.get(tabId);
+    const url = parseWebUrl(tab.url);
+    if (!url || url.href !== page) {
+      stale = true;
+      return text;
+    }
+    return setRuleMembership(text, kind, url, enabled);
+  });
+  return { state, stale };
+};
+
 const handleMessage = async (message: WorkerMessage): Promise<unknown> => {
   switch (message.type) {
     case "inspect": {
@@ -162,28 +188,7 @@ const handleMessage = async (message: WorkerMessage): Promise<unknown> => {
     }
 
     case "set-membership": {
-      const { tabId, page, kind, enabled } = message;
-      if (
-        typeof tabId !== "number" ||
-        !Number.isInteger(tabId) ||
-        typeof page !== "string" ||
-        typeof enabled !== "boolean" ||
-        (kind !== "hostname" && kind !== "url")
-      ) {
-        throw new Error("Invalid rule change.");
-      }
-
-      let stale = false;
-      const state = await storage.update(async (text) => {
-        const tab = await chrome.tabs.get(tabId);
-        const url = parseWebUrl(tab.url);
-        if (!url || url.href !== page) {
-          stale = true;
-          return text;
-        }
-        return setRuleMembership(text, kind, url, enabled);
-      });
-      return { state, stale };
+      return setMembership(message);
     }
 
     case "resolve-draft": {

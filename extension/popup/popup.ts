@@ -140,7 +140,9 @@ const autosave = createAutosave({
   onStatus: status,
   isDeferred: () => editorFocused && !closing,
   onRender: () => renderActions(),
-  onSettled: () => void refresh(),
+  onSettled: () => {
+    void refresh();
+  },
   onApplied(next, { conflict, editorId }) {
     acceptState(next);
     if (conflict) {
@@ -199,7 +201,7 @@ const renderInspection = (data: Inspection): void => {
   if (workerId !== undefined && data.workerId !== workerId) {
     state = undefined;
   }
-  workerId = data.workerId;
+  ({ workerId } = data);
   acceptState(data.state);
   if (data.state.revision < (state?.revision ?? 0)) {
     return;
@@ -212,9 +214,15 @@ const renderInspection = (data: Inspection): void => {
     incognitoToggle.removeAttribute("aria-describedby");
   }
 
-  const { tab } = data;
+  renderTabState(data);
+  renderIssues(data);
+  renderActions();
+};
+
+const renderTabState = (data: Inspection): void => {
+  const { tab, state: ruleState } = data;
   currentTab = tab;
-  currentTabRevision = data.state.revision;
+  currentTabRevision = ruleState.revision;
   const hostname = $<HTMLElement>("hostname");
   hostname.textContent = tab.hostnameLabel ?? (tab.id === undefined ? "No active tab" : "Unsupported URL");
   hostname.title = tab.hostnameLabel ?? "";
@@ -242,7 +250,9 @@ const renderInspection = (data: Inspection): void => {
   }
   notice.textContent = tabMessage;
   notice.hidden = tabMessage === "";
+};
 
+const renderIssues = (data: Inspection): void => {
   const hasIssues = data.issueCount > 0;
   $<HTMLElement>("rule-issues").hidden = !hasIssues;
   $<HTMLElement>("rule-issues-label").textContent =
@@ -262,11 +272,11 @@ const renderInspection = (data: Inspection): void => {
     })
   );
   rules.disabled = autosave.applying;
-  renderActions();
 };
 
 const refresh = async (): Promise<void> => {
-  const sequence = ++refreshSequence;
+  refreshSequence += 1;
+  const sequence = refreshSequence;
   try {
     const data = await request<Inspection>({ type: "inspect", tabId });
     if (sequence !== refreshSequence) {
@@ -294,12 +304,12 @@ const saveEdit = (): void => {
   void autosave.save({ base, text });
 };
 
-const changeRules = async (
+const changeRules = (
   buildMessage: () => MembershipRequest | PreferenceRequest | DraftRequest,
   onSuccess: () => void
 ): Promise<void> => {
   if (autosave.localTextWins && autosave.pendingEdit === null) {
-    return;
+    return Promise.resolve();
   }
 
   return autosave.run(async () => {
@@ -357,16 +367,16 @@ const preferenceToggles: PreferenceToggle[] = [
   },
 ];
 
-const togglePreference = async ({ toggle, field, type, failure }: PreferenceToggle): Promise<void> => {
-  const enabled = toggle.checked;
-  if (state === undefined || toggle.disabled) {
-    toggle.checked = state?.[field] ?? false;
-    return;
+const togglePreference = ({ toggle: input, field, type, failure }: PreferenceToggle): Promise<void> => {
+  const enabled = input.checked;
+  if (state === undefined || input.disabled) {
+    input.checked = state?.[field] ?? false;
+    return Promise.resolve();
   }
 
   return autosave.run(async () => {
     if (!(await autosave.flushUnqueued())) {
-      toggle.checked = state?.[field] ?? false;
+      input.checked = state?.[field] ?? false;
       return;
     }
 
@@ -374,7 +384,7 @@ const togglePreference = async ({ toggle, field, type, failure }: PreferenceTogg
       const { state: saved } = await request<StateResponse>({ type, enabled });
       acceptState(saved);
     } catch {
-      toggle.checked = state?.[field] ?? false;
+      input.checked = state?.[field] ?? false;
       status(failure, { error: true });
     } finally {
       void refresh();
@@ -382,17 +392,17 @@ const togglePreference = async ({ toggle, field, type, failure }: PreferenceTogg
   });
 };
 
-const resolveDraft = async (apply: boolean): Promise<void> => {
+const resolveDraft = (apply: boolean): Promise<void> => {
   const current = state;
   if (current === undefined) {
-    return;
+    return Promise.resolve();
   }
   const draft = current.drafts.find(({ id }) => id === draftChoice.value);
   if (draft === undefined) {
-    return;
+    return Promise.resolve();
   }
 
-  void changeRules(
+  return changeRules(
     () => ({
       type: "resolve-draft",
       draftId: draft.id,
@@ -424,15 +434,23 @@ rules.addEventListener("blur", () => {
     void autosave.flush();
   }
 });
-retryButton.addEventListener("click", () => void autosave.retry());
+retryButton.addEventListener("click", () => {
+  void autosave.retry();
+});
 hostnameButton.addEventListener("click", () => toggle("hostname"));
 urlButton.addEventListener("click", () => toggle("url"));
 for (const preference of preferenceToggles) {
-  preference.toggle.addEventListener("change", () => void togglePreference(preference));
+  preference.toggle.addEventListener("change", () => {
+    void togglePreference(preference);
+  });
 }
 draftChoice.addEventListener("change", () => renderDraft());
-applyDraftButton.addEventListener("click", () => void resolveDraft(true));
-discardDraftButton.addEventListener("click", () => void resolveDraft(false));
+applyDraftButton.addEventListener("click", () => {
+  void resolveDraft(true);
+});
+discardDraftButton.addEventListener("click", () => {
+  void resolveDraft(false);
+});
 infoButton.addEventListener("click", () => infoModal.showModal());
 closeModal.addEventListener("click", () => infoModal.close());
 
@@ -463,7 +481,8 @@ chrome.tabs.onReplaced.addListener((added, removed) => {
 });
 
 const initializeTab = async (): Promise<void> => {
-  const sequence = ++tabSequence;
+  tabSequence += 1;
+  const sequence = tabSequence;
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (sequence === tabSequence) {

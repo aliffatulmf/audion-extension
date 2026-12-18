@@ -24,16 +24,16 @@ export interface MutePolicy {
 }
 
 export interface TabApi {
-  get(tabId: number): Promise<TabSnapshot>;
-  update(tabId: number, properties: { muted: boolean }): Promise<TabSnapshot | undefined>;
-  query(queryInfo: object): Promise<TabSnapshot[]>;
+  get: (tabId: number) => Promise<TabSnapshot>;
+  update: (tabId: number, properties: { muted: boolean }) => Promise<TabSnapshot | undefined>;
+  query: (queryInfo: object) => Promise<TabSnapshot[]>;
 }
 
 export interface TabController {
-  reconcileTab(tabId: number | undefined, knownTab?: TabSnapshot): Promise<void> | undefined;
-  reconcileAll(options?: { incognitoOnly?: boolean }): Promise<void>;
-  forgetTab(tabId: number): void;
-  ownershipChanged(tabId: number): void;
+  reconcileTab: (tabId: number | undefined, knownTab?: TabSnapshot) => Promise<void> | undefined;
+  reconcileAll: (options?: { incognitoOnly?: boolean }) => Promise<void>;
+  forgetTab: (tabId: number) => void;
+  ownershipChanged: (tabId: number) => void;
 }
 
 interface ReconcileJob {
@@ -82,7 +82,6 @@ export const desiredMute = (
   ) {
     return false;
   }
-  return;
 };
 
 export const createTabController = (
@@ -96,62 +95,82 @@ export const createTabController = (
   const wanted = (tab: TabSnapshot, policy: MutePolicy): boolean | undefined =>
     desiredMute(tab, policy.rules, extensionId, policy.incognitoAutoMute, policy.muteAll);
 
-  const reconcile = async (
-    tabId: number,
-    job: ReconcileJob,
-    knownTab: TabSnapshot | undefined
-  ): Promise<void> => {
-    while (job.again && !job.removed) {
-      job.again = false;
-      const snapshot = knownTab;
-      knownTab = undefined;
-      const policy = await readPolicy();
-      if (job.removed) {
+  const readTab = async (tabId: number, job: ReconcileJob): Promise<TabSnapshot | undefined> => {
+    try {
+      return await tabs.get(tabId);
+    } catch (error) {
+      if (job.removed || closedTab(error)) {
         return;
       }
-
-      if (snapshot && !job.again && isCurrent(policy) && wanted(snapshot, policy) === undefined) {
-        continue;
-      }
-
-      let tab: TabSnapshot | undefined;
-      try {
-        tab = await tabs.get(tabId);
-      } catch (error) {
-        if (!job.removed && !closedTab(error)) {
-          throw error;
-        }
-        return;
-      }
-
-      if (job.removed || !tab) {
-        return;
-      }
-      if (job.again || !isCurrent(policy)) {
-        job.again = true;
-        continue;
-      }
-
-      const muted = wanted(tab, policy);
-      if (muted === undefined) {
-        continue;
-      }
-
-      try {
-        const updated = await tabs.update(tabId, { muted });
-        if (updated?.url !== undefined && updated.url !== tab.url) {
-          job.again = true;
-        }
-      } catch (error) {
-        if (!job.removed && !closedTab(error)) {
-          throw error;
-        }
-        return;
-      }
+      throw error;
     }
   };
 
-  const reconcileTab = (tabId: number | undefined, knownTab?: TabSnapshot): Promise<void> | undefined => {
+  const applyMute = async (
+    tabId: number,
+    job: ReconcileJob,
+    tab: TabSnapshot,
+    muted: boolean
+  ): Promise<void> => {
+    try {
+      const updated = await tabs.update(tabId, { muted });
+      if (updated?.url !== undefined && updated.url !== tab.url) {
+        job.again = true;
+      }
+    } catch (error) {
+      if (job.removed || closedTab(error)) {
+        return;
+      }
+      throw error;
+    }
+  };
+
+  // One pass per loop: each iteration reads the policy and tab afresh, because
+  // a navigation or rule change can invalidate the snapshot it just read.
+  const reconcileOnce = async (
+    tabId: number,
+    job: ReconcileJob,
+    snapshot: TabSnapshot | undefined
+  ): Promise<void> => {
+    const policy = await readPolicy();
+    if (job.removed) {
+      return;
+    }
+
+    if (snapshot && !job.again && isCurrent(policy) && wanted(snapshot, policy) === undefined) {
+      return;
+    }
+
+    const tab = await readTab(tabId, job);
+    if (!tab || job.removed) {
+      return;
+    }
+    if (job.again || !isCurrent(policy)) {
+      job.again = true;
+      return;
+    }
+
+    const muted = wanted(tab, policy);
+    if (muted !== undefined) {
+      await applyMute(tabId, job, tab, muted);
+    }
+  };
+
+  const reconcile = async (
+    tabId: number,
+    job: ReconcileJob,
+    initialTab: TabSnapshot | undefined
+  ): Promise<void> => {
+    let knownTab = initialTab;
+    while (job.again && !job.removed) {
+      job.again = false;
+      // oxlint-disable-next-line no-await-in-loop -- each pass depends on the previous one
+      await reconcileOnce(tabId, job, knownTab);
+      knownTab = undefined;
+    }
+  };
+
+  const reconcileTab = (tabId: number | undefined, initialTab?: TabSnapshot): Promise<void> | undefined => {
     if (typeof tabId !== "number" || !Number.isInteger(tabId) || tabId < 0) {
       return;
     }
@@ -164,9 +183,11 @@ export const createTabController = (
 
     const job: ReconcileJob = { again: true, removed: false };
     pending.set(tabId, job);
+    let knownTab = initialTab;
     job.done = (async () => {
       try {
         do {
+          // oxlint-disable-next-line no-await-in-loop -- reconcile loops until the job settles
           await reconcile(tabId, job, knownTab);
           knownTab = undefined;
         } while (job.again && !job.removed);

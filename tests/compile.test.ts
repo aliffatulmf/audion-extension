@@ -33,7 +33,7 @@ const sourceFiles = async (): Promise<string[]> => {
   return entries
     .filter((entry) => entry.isFile())
     .map((entry) => relative(extension, resolve(entry.parentPath, entry.name)).split(sep).join("/"))
-    .sort();
+    .toSorted();
 };
 
 describe("crx packaging", () => {
@@ -49,7 +49,7 @@ describe("crx packaging", () => {
       const { payload } = parseCrx(archive);
       const names = readZipEntries(payload)
         .map((entry) => entry.name)
-        .sort();
+        .toSorted();
 
       assert.deepEqual(names, await sourceFiles());
       assert.equal(summary.id, verifyCrx(archive));
@@ -140,7 +140,7 @@ describe("crx packaging", () => {
       await writeFile(join(options.outDir, "notes.txt"), "stale");
 
       const summary = await buildCrx(options);
-      assert.deepEqual((await readdir(options.outDir)).sort(), [basename(summary.output), "key.pem"]);
+      assert.deepEqual((await readdir(options.outDir)).toSorted(), [basename(summary.output), "key.pem"]);
     });
   });
 
