@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { API, ModuleKind, ScriptTarget } from "typescript/sync";
@@ -81,16 +81,16 @@ export const emitExtension = async (options: EmitOptions = {}): Promise<number> 
     }
     const path = join(entry.parentPath, entry.name);
     const name = relative(source, path).split(sep).join("/");
-    const content = await readFile(path, "utf-8");
     const target = join(output, name.replace(/\.ts$/u, ".js"));
-    let result = content;
-    if (entry.name.endsWith(".ts")) {
-      result = rewriteSpecifiers(transpile(path, content));
-    } else if (entry.name.endsWith(".html")) {
-      result = rewriteMarkup(content);
-    }
     await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, result);
+    if (entry.name.endsWith(".ts")) {
+      await writeFile(target, rewriteSpecifiers(transpile(path, await readFile(path, "utf-8"))));
+    } else if (entry.name.endsWith(".html")) {
+      await writeFile(target, rewriteMarkup(await readFile(path, "utf-8")));
+    } else {
+      // Binary assets (icons, fonts) must keep their exact bytes.
+      await copyFile(path, target);
+    }
     emitted += 1;
   }
   await writeFile(join(output, "manifest.json"), rewriteManifest(await generateManifest()));

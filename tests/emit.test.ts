@@ -46,6 +46,21 @@ describe("emitting the browser build", () => {
     });
   });
 
+  it("copies binary assets byte-for-byte", async () => {
+    await withWorkspace(async (directory) => {
+      const source = join(directory, "extension");
+      const output = join(directory, "dist");
+      await writeSource(source);
+      const icon = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00, 0x80]);
+      await mkdir(join(source, "assets"), { recursive: true });
+      await writeFile(join(source, "assets", "icon.png"), icon);
+
+      await emitExtension({ source, output });
+
+      assert.deepEqual(await readFile(join(output, "assets", "icon.png")), icon);
+    });
+  });
+
   it("drops stale output", async () => {
     await withWorkspace(async (directory) => {
       const source = join(directory, "extension");
