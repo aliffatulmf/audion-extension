@@ -22,10 +22,6 @@ const writeSource = async (source: string): Promise<void> => {
     'import { helper } from "./helper.ts";\n\nconst count: number = helper();\nexport { count };\n'
   );
   await writeFile(join(source, "background", "helper.ts"), "export const helper = (): number => 1;\n");
-  await writeFile(
-    join(source, "manifest.json"),
-    JSON.stringify({ background: { service_worker: "background/worker.ts" } })
-  );
   await writeFile(join(source, "popup.html"), '<script src="background/worker.ts" type="module"></script>');
 };
 
@@ -43,10 +39,10 @@ describe("emitting the browser build", () => {
       assert.doesNotMatch(worker, /: number/u);
       assert.equal(existsSync(join(output, "background", "worker.ts")), false);
       assert.match(await readFile(join(output, "popup.html"), "utf-8"), /src="background\/worker\.js"/u);
-      assert.equal(
-        JSON.parse(await readFile(join(output, "manifest.json"), "utf-8")).background.service_worker,
-        "background/worker.js"
-      );
+      const manifest = JSON.parse(await readFile(join(output, "manifest.json"), "utf-8"));
+      const pkg = JSON.parse(await readFile(join(import.meta.dirname, "..", "package.json"), "utf-8"));
+      assert.equal(manifest.background.service_worker, "background/service-worker.js");
+      assert.equal(manifest.version, pkg.version);
     });
   });
 

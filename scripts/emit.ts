@@ -3,6 +3,8 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { API, ModuleKind, ScriptTarget } from "typescript/sync";
 
+import { generateManifest } from "./manifest.ts";
+
 const api = new API();
 
 const root = resolve(import.meta.dirname, "..");
@@ -20,8 +22,7 @@ const rewriteSpecifiers = (code: string): string =>
 
 const rewriteMarkup = (html: string): string => html.replaceAll(/(\b(?:src|href)="[^"]+)\.ts"/gu, '$1.js"');
 
-const rewriteManifest = (json: string): string => {
-  const manifest = JSON.parse(json) as Record<string, unknown>;
+const rewriteManifest = (manifest: Record<string, unknown>): string => {
   const rewrite = (value: unknown): unknown => {
     if (typeof value === "string") {
       return value.replace(/\.ts$/u, ".js");
@@ -87,14 +88,13 @@ export const emitExtension = async (options: EmitOptions = {}): Promise<number> 
       result = rewriteSpecifiers(transpile(path, content));
     } else if (entry.name.endsWith(".html")) {
       result = rewriteMarkup(content);
-    } else if (entry.name === "manifest.json") {
-      result = rewriteManifest(content);
     }
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, result);
     emitted += 1;
   }
-  return emitted;
+  await writeFile(join(output, "manifest.json"), rewriteManifest(await generateManifest()));
+  return emitted + 1;
 };
 
 const main = async (): Promise<void> => {

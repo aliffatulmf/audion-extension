@@ -1,0 +1,55 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
+const PACKAGE = resolve(import.meta.dirname, "..", "package.json");
+
+interface PackageJson {
+  version: string;
+}
+
+export interface ExtensionManifest {
+  manifest_version: number;
+  name: string;
+  version: string;
+  description: string;
+  permissions: string[];
+  incognito: string;
+  background: { service_worker: string; type: string };
+  action: { default_title: string; default_popup: string; default_icon: Record<string, string> };
+  icons: Record<string, string>;
+  [field: string]: unknown;
+}
+
+const template = (version: string): ExtensionManifest => ({
+  manifest_version: 3,
+  name: "Audion",
+  version,
+  description: "Automatically mute tabs with local domain, URL, and regular expression rules.",
+  permissions: ["tabs", "storage"],
+  incognito: "spanning",
+  background: {
+    service_worker: "background/service-worker.ts",
+    type: "module",
+  },
+  action: {
+    default_title: "Audion",
+    default_popup: "popup/popup.html",
+    default_icon: {
+      "16": "assets/icons/icon-16.png",
+      "24": "assets/icons/icon-24.png",
+      "32": "assets/icons/icon-32.png",
+    },
+  },
+  icons: {
+    "16": "assets/icons/icon-16.png",
+    "24": "assets/icons/icon-24.png",
+    "32": "assets/icons/icon-32.png",
+    "48": "assets/icons/icon-48.png",
+    "128": "assets/icons/icon-128.png",
+  },
+});
+
+export const generateManifest = async (): Promise<ExtensionManifest> => {
+  const pkg = JSON.parse(await readFile(PACKAGE, "utf-8")) as PackageJson;
+  return template(pkg.version);
+};

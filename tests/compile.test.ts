@@ -12,9 +12,10 @@ import {
   verifyCrx,
   versionedKeyPath,
 } from "../scripts/compile.ts";
+import { emitExtension } from "../scripts/emit.ts";
 
 const root = resolve(import.meta.dirname, "..");
-const extension = resolve(root, "extension");
+const sources = resolve(root, "extension");
 
 interface BuildOptions {
   extensionDir: string;
@@ -33,7 +34,13 @@ const withWorkspace = async <T>(run: (directory: string) => Promise<T>): Promise
   }
 };
 
-const sourceFiles = async (): Promise<string[]> => {
+const unpackedExtension = async (directory: string): Promise<string> => {
+  const output = join(directory, "unpacked");
+  await emitExtension({ source: sources, output });
+  return output;
+};
+
+const sourceFiles = async (extension: string): Promise<string[]> => {
   const entries = await readdir(extension, {
     recursive: true,
     withFileTypes: true,
@@ -47,6 +54,7 @@ const sourceFiles = async (): Promise<string[]> => {
 describe("crx packaging", () => {
   it("signs an archive matching the extension", async () => {
     await withWorkspace(async (directory) => {
+      const extension = await unpackedExtension(directory);
       const summary: BuildSummary = await buildCrx({
         extensionDir: extension,
         keyPath: join(directory, "key.pem"),
@@ -60,7 +68,7 @@ describe("crx packaging", () => {
         .map((entry) => entry.name)
         .toSorted();
 
-      assert.deepEqual(names, await sourceFiles());
+      assert.deepEqual(names, await sourceFiles(extension));
       assert.equal(summary.id, verifyCrx(archive));
       assert.equal(summary.id, extensionId(parseCrx(archive).publicKey));
       assert.match(summary.id, /^[a-p]{32}$/u);
@@ -69,6 +77,7 @@ describe("crx packaging", () => {
 
   it("reuses the versioned key across builds", async () => {
     await withWorkspace(async (directory) => {
+      const extension = await unpackedExtension(directory);
       const options: BuildOptions = {
         extensionDir: extension,
         outDir: join(directory, "dist"),
@@ -88,6 +97,7 @@ describe("crx packaging", () => {
 
   it("packs the manifest verbatim", async () => {
     await withWorkspace(async (directory) => {
+      const extension = await unpackedExtension(directory);
       const summary = await buildCrx({
         extensionDir: extension,
         keyPath: join(directory, "key.pem"),
@@ -108,6 +118,7 @@ describe("crx packaging", () => {
     await withWorkspace(async (directory) => {
       process.env.SOURCE_DATE_EPOCH = "1700000000";
       try {
+        const extension = await unpackedExtension(directory);
         const options: BuildOptions = {
           extensionDir: extension,
           keyPath: join(directory, "key.pem"),
@@ -128,6 +139,7 @@ describe("crx packaging", () => {
 
   it("rejects a tampered archive", async () => {
     await withWorkspace(async (directory) => {
+      const extension = await unpackedExtension(directory);
       const summary = await buildCrx({
         extensionDir: extension,
         keyPath: join(directory, "key.pem"),
@@ -143,6 +155,7 @@ describe("crx packaging", () => {
 
   it("cleans the output directory but keeps the signing key", async () => {
     await withWorkspace(async (directory) => {
+      const extension = await unpackedExtension(directory);
       const options: BuildOptions = {
         extensionDir: extension,
         keyPath: join(directory, "dist", "key.pem"),
@@ -162,6 +175,7 @@ describe("crx packaging", () => {
     const stray = resolve(root, "extension.crx");
     assert.equal(existsSync(stray), false, `remove the stray ${stray} before running the tests`);
     await withWorkspace(async (directory) => {
+      const extension = await unpackedExtension(directory);
       await buildCrx({
         extensionDir: extension,
         keyPath: join(directory, "key.pem"),

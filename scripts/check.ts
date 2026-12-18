@@ -4,12 +4,13 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import { TAB_ICON_SIZES } from "../extension/background/tab-audio-icon.ts";
+import { generateManifest } from "./manifest.ts";
+import type { ExtensionManifest } from "./manifest.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const extension = resolve(root, "extension");
 
 const PACKAGE_MANIFEST = resolve(root, "package.json");
-const EXTENSION_MANIFEST = resolve(extension, "manifest.json");
 const CHECKED_DIRECTORIES = [extension, resolve(root, "scripts"), resolve(root, "tests")];
 
 const UNSUPPORTED_MANIFEST_FIELDS = [
@@ -25,16 +26,6 @@ const LABEL_ATTRIBUTES = ["aria-describedby", "aria-labelledby"];
 
 interface PackageJson {
   dependencies?: Record<string, string>;
-}
-
-interface ExtensionManifest {
-  manifest_version: number;
-  incognito?: string;
-  permissions: string[];
-  background?: { service_worker?: string; type?: string };
-  action?: { default_popup?: string; default_icon?: Record<string, string> };
-  icons?: Record<string, string>;
-  [field: string]: unknown;
 }
 
 const readJson = async <T>(path: string): Promise<T> => JSON.parse(await readFile(path, "utf-8")) as T;
@@ -165,7 +156,7 @@ const assertTypeScriptSyntax = async (): Promise<void> => {
 };
 
 const pkg = await readJson<PackageJson>(PACKAGE_MANIFEST);
-const manifest = await readJson<ExtensionManifest>(EXTENSION_MANIFEST);
+const manifest = await generateManifest();
 
 assertShipsWithoutRuntimeDependencies(pkg);
 assertManifestIsMinimal(manifest);

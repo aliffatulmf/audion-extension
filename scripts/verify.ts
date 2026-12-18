@@ -396,12 +396,16 @@ interface BrowserProbe {
   listeners: boolean[];
 }
 
-const probeBrowser = async (browser: string, archive: Buffer): Promise<BrowserProbe> => {
+const probeBrowser = async (
+  browser: string,
+  archive: Buffer,
+  manifestPath: string
+): Promise<BrowserProbe> => {
   const workspace = await mkdtemp(join(tmpdir(), "audion-probe-"));
   const token = `audion-probe-${Date.now()}`;
   const profile = join(workspace, token);
   const port = 9300 + Math.floor(Math.random() * 500);
-  const manifest = JSON.parse(await readFile(join(extension, "manifest.json"), "utf-8"));
+  const manifest = JSON.parse(await readFile(manifestPath, "utf-8"));
   let child: ReturnType<typeof spawn> | undefined;
   let spawnError: Error | undefined;
   try {
@@ -612,7 +616,7 @@ const main = async (): Promise<void> => {
     return;
   }
 
-  const probe = await probeBrowser(browser, archive);
+  const probe = await probeBrowser(browser, archive, join(extension, "manifest.json"));
   note("Browser probe", `${label} loaded ${probe.name} ${probe.version} (id ${probe.id})`);
   note("Runtime", `MV3, ${probe.incognito}, permissions ${probe.permissions.join(", ")}, storage ok`);
   note("Tabs", `${probe.tabCount} visible, listeners registered`);
