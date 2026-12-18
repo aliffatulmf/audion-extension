@@ -4,9 +4,7 @@ import core from "ultracite/oxlint/core";
 export default defineConfig({
   env: core.env,
   extends: [core],
-  // The checked-in .js files are still what the browser loads; the TypeScript
-  // sources are the ones under review until the migration cleanup.
-  ignorePatterns: [...core.ignorePatterns, "**/*.js"],
+  ignorePatterns: core.ignorePatterns,
   overrides: [
     ...(core.overrides ?? []),
     {

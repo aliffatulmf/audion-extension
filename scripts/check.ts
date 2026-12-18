@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
-import { TAB_ICON_SIZES } from "../extension/background/tab-audio-icon.js";
+import { TAB_ICON_SIZES } from "../extension/background/tab-audio-icon.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const extension = resolve(root, "extension");
@@ -71,7 +71,7 @@ const resolveExtensionAsset = async (
 };
 
 const assertBackgroundWorker = async (manifest: ExtensionManifest): Promise<void> => {
-  await resolveExtensionAsset(extension, manifest.background?.service_worker, ".js");
+  await resolveExtensionAsset(extension, manifest.background?.service_worker, ".ts");
 };
 
 interface LabelReferences {
@@ -111,7 +111,7 @@ const assertPopupWiring = async (manifest: ExtensionManifest): Promise<void> => 
   const stylesheetTag = markup.match(/<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?>/u);
   assert.ok(scriptTag && stylesheetTag, "Missing popup module or stylesheet");
 
-  const scriptPath = await resolveExtensionAsset(dirname(popupPath), scriptTag[1], ".js");
+  const scriptPath = await resolveExtensionAsset(dirname(popupPath), scriptTag[1], ".ts");
   await resolveExtensionAsset(dirname(popupPath), stylesheetTag[1], ".css");
 
   assertLabelReferencesExist({
@@ -134,7 +134,7 @@ const assertIconAssets = async (manifest: ExtensionManifest): Promise<void> => {
   }
 };
 
-const javascriptFiles = async (): Promise<string[]> => {
+const sourceFiles = async (): Promise<string[]> => {
   const files: string[] = [];
   for (const directory of CHECKED_DIRECTORIES) {
     const entries = await readdir(directory, {
@@ -142,7 +142,7 @@ const javascriptFiles = async (): Promise<string[]> => {
       withFileTypes: true,
     });
     for (const entry of entries) {
-      if (entry.isFile() && entry.name.endsWith(".js")) {
+      if (entry.isFile() && entry.name.endsWith(".ts")) {
         files.push(resolve(entry.parentPath, entry.name));
       }
     }
@@ -150,8 +150,8 @@ const javascriptFiles = async (): Promise<string[]> => {
   return files;
 };
 
-const assertJavaScriptSyntax = async (): Promise<void> => {
-  for (const path of await javascriptFiles()) {
+const assertTypeScriptSyntax = async (): Promise<void> => {
+  for (const path of await sourceFiles()) {
     const syntax = spawnSync(process.execPath, ["--check", path], {
       stdio: "inherit",
     });
@@ -174,6 +174,6 @@ await assertBackgroundWorker(manifest);
 await assertPopupWiring(manifest);
 await assertIconAssets(manifest);
 
-await assertJavaScriptSyntax();
+await assertTypeScriptSyntax();
 
-console.log("Manifest, dependencies, extension assets, and JavaScript syntax passed.");
+console.log("Manifest, dependencies, extension assets, and TypeScript syntax passed.");
