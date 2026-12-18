@@ -64,7 +64,7 @@ const main = async (): Promise<void> => {
   if (options.help) {
     console.log(
       [
-        "Usage: node scripts/verify.ts [--crx <file>] [--key <pem>]",
+        "Usage: node scripts/verify.ts [--crx <file>]",
         "",
         "Verifies a packaged CRX against extension/ sources: the signature, the extension ID,",
         "and every packaged entry byte-for-byte.",
