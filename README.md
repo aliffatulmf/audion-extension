@@ -36,11 +36,16 @@ Audion needs **Node.js 22 or newer**. There is no runtime dependency: npm only i
 
 ### Setup
 
+The toolchain is pinned in [mise.toml](./mise.toml), with resolved versions and checksums in `mise.lock`:
+
 ```sh
 git clone https://github.com/aliffatulmf/auto-muter.git audion
 cd audion
+mise install        # installs the pinned Node
 npm install
 ```
+
+Without mise, any Node 22 or newer works: skip `mise install` and run `npm install`.
 
 ### Build
 

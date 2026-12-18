@@ -1,0 +1,16 @@
+# Pins the toolchain so every checkout builds with the same Node.
+# Install mise (https://mise.jdx.dev), then run `mise install`.
+[tools]
+node = "24"
+
+[settings]
+# Commit mise.lock so resolved tool versions are reproducible.
+lockfile = true
+
+[tasks.build]
+description = "Emit dist/unpacked and pack dist/packed"
+run = "npm run build"
+
+[tasks.check]
+description = "Static checks, types, lint, format, and unit tests"
+run = "npm run check"
