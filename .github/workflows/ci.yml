@@ -80,7 +80,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm run build:verify -- --skip-chromium --skip-browser
+      - run: npm run build:verify
       - uses: actions/upload-artifact@v7
         with:
           name: audion-crx

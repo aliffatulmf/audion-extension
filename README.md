@@ -70,10 +70,10 @@ Load `dist/unpacked`, not `extension/`. The sources are TypeScript, and the brow
 
 ```sh
 npm run check          # static checks, typecheck, lint, format, unit tests
-npm run build:verify   # verify the packed CRX against a real Chrome or Edge
+npm run build:verify   # verify the packed CRX: signature, id, and every entry
 ```
 
-`npm run build:verify` repacks the sources with the browser's own packer. It compares the header and signature, loads the payload, and probes the service worker. It needs Chrome or Edge.
+`npm run build:verify` checks the signature and the extension ID of `dist/packed/audion-<version>.crx`, and compares every packaged entry byte-for-byte with `dist/unpacked/`. It runs on Node alone, so it needs no browser.
 
 <details>
 <summary>Other scripts</summary>
