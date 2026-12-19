@@ -45,7 +45,7 @@
   /* Whole-pixel line boxes: a fractional line-height puts every baseline on a
      half pixel, which makes the text rasterize with resampling blur. */
   font:
-    14px/20px "Source Sans 3",
+    15px/22px "Source Sans 3",
     system-ui,
     sans-serif;
   accent-color: var(--accent);
@@ -64,8 +64,8 @@
   --surface: color-mix(in srgb, var(--paper) 98%, var(--teal));
   --surface-sunken: color-mix(in srgb, var(--paper) 88%, var(--teal));
   --foreground: var(--ink);
-  --muted: color-mix(in srgb, var(--ink) 62%, var(--paper));
-  --faint: color-mix(in srgb, var(--ink) 40%, var(--paper));
+  --muted: color-mix(in srgb, var(--ink) 74%, var(--paper));
+  --faint: color-mix(in srgb, var(--ink) 55%, var(--paper));
   --line: color-mix(in srgb, var(--ink) 14%, var(--paper));
   --line-strong: color-mix(in srgb, var(--ink) 30%, var(--paper));
   --hover: color-mix(in srgb, var(--ink) 6%, var(--paper));
@@ -105,8 +105,8 @@
     --surface: color-mix(in srgb, var(--ink) 90%, var(--paper));
     --surface-sunken: color-mix(in srgb, var(--ink) 82%, var(--paper));
     --foreground: var(--paper);
-    --muted: color-mix(in srgb, var(--paper) 66%, var(--ink));
-    --faint: color-mix(in srgb, var(--paper) 38%, var(--ink));
+    --muted: color-mix(in srgb, var(--paper) 76%, var(--ink));
+    --faint: color-mix(in srgb, var(--paper) 54%, var(--ink));
     --line: color-mix(in srgb, var(--paper) 14%, var(--ink));
     --line-strong: color-mix(in srgb, var(--paper) 30%, var(--ink));
     --hover: color-mix(in srgb, var(--paper) 7%, var(--ink));
@@ -217,9 +217,9 @@ h1 {
   align-items: center;
   gap: 5px;
   margin-inline-start: auto;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 18px;
   white-space: nowrap;
 }
 .state-dot {
@@ -254,8 +254,8 @@ h1 {
 .url-preview {
   margin-block-start: 2px;
   color: var(--muted);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .actions {
@@ -337,7 +337,7 @@ label {
   font-weight: 600;
 }
 .editor-title label {
-  font-size: 13px;
+  font-size: 14px;
 }
 .info-icon {
   display: inline-flex;
@@ -363,8 +363,8 @@ label {
   flex-wrap: wrap;
   gap: 6px;
   color: var(--muted);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 18px;
 }
 #save-status[data-error="true"] {
   color: var(--warning);
@@ -374,7 +374,7 @@ label {
   padding: 1px 8px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 textarea {
@@ -388,7 +388,7 @@ textarea {
   border-radius: var(--radius);
   background: var(--surface);
   font:
-    13px/20px "JetBrains Mono",
+    14px/22px "JetBrains Mono",
     ui-monospace,
     monospace;
   resize: vertical;
@@ -404,8 +404,8 @@ textarea::placeholder {
    carries the warning without a filled box competing with the editor. */
 .issues,
 .notice {
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 18px;
 }
 .issues,
 .notice,
@@ -534,9 +534,9 @@ textarea::placeholder {
   white-space: nowrap;
   translate: 0 -50%;
   color: var(--switch-label);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
-  line-height: 10px;
+  line-height: 12px;
   pointer-events: none;
   user-select: none;
 }
@@ -559,8 +559,8 @@ textarea::placeholder {
   margin-block-start: 4px;
   padding-inline-start: 0;
   color: var(--muted);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .draft {
@@ -568,7 +568,7 @@ textarea::placeholder {
   gap: 8px;
 }
 .draft label {
-  font-size: 13px;
+  font-size: 14px;
 }
 select {
   padding: 5px 7px;
@@ -585,7 +585,7 @@ select {
   border-radius: var(--radius-sm);
   color: var(--accent-text);
   background: var(--accent-tint);
-  font-size: 12px;
+  font-size: 13px;
 }
 .draft .actions button:hover:enabled {
   background: var(--accent-tint-strong);
@@ -615,15 +615,15 @@ select {
   gap: 4px;
   margin: 0;
   padding-inline-start: 18px;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 20px;
 }
 .info-list code {
   padding: 0 3px;
   border-radius: 4px;
   background: var(--surface-sunken);
   font:
-    12px/18px "JetBrains Mono",
+    13px/20px "JetBrains Mono",
     ui-monospace,
     monospace;
 }
