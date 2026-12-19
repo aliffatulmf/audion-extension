@@ -225,7 +225,7 @@ describe("service worker startup", () => {
     await waitFor(() => privateTab.mutedInfo?.muted === true);
     assert.equal(normal.mutedInfo?.muted, false);
     tabs.onActivated.fire({ tabId: 1 });
-    await waitFor(() => titles.get(1) === "Audion — On");
+    await waitFor(() => titles.get(1) === "Audion — Unmuted");
     assert.equal(icons.get(1), iconUrl("unmuted"));
   });
 
@@ -413,7 +413,7 @@ describe("rule membership from the popup", () => {
     });
     assert.equal(removed.data.state.text, "");
     await waitFor(() => normal.mutedInfo?.muted !== true && privateTab.mutedInfo?.muted !== true);
-    await waitFor(() => [1, 2].every((tabId) => titles.get(tabId) === "Audion — On"));
+    await waitFor(() => [1, 2].every((tabId) => titles.get(tabId) === "Audion — Unmuted"));
   });
 
   it("keeps an exact URL muted while a domain path stays unmuted", async () => {
@@ -463,7 +463,7 @@ describe("toolbar icon", () => {
     newTab.url = "https://new.test/";
     newTab.mutedInfo = { muted: false };
     tabs.onUpdated.fire(3, { url: newTab.url }, newTab);
-    await waitFor(() => titles.get(3) === "Audion — On");
+    await waitFor(() => titles.get(3) === "Audion — Unmuted");
     assert.equal(icons.get(3), iconUrl("unmuted"));
   });
 
@@ -502,6 +502,6 @@ describe("toolbar icon", () => {
     await Promise.all([old, current]);
 
     assert.deepEqual(paths, [iconUrl("unmuted"), iconUrl("muted")]);
-    assert.deepEqual(titles, ["Audion — Off"]);
+    assert.deepEqual(titles, ["Audion — Muted"]);
   });
 });

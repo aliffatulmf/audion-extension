@@ -213,8 +213,8 @@ const renderTabState = (data: Inspection): void => {
   mute.hidden = typeof tab.muted !== "boolean";
   if (!mute.hidden) {
     const muted = tab.muted === true;
-    $<HTMLElement>("mute-label").textContent = muted ? "Off" : "On";
-    mute.setAttribute("aria-label", muted ? "Sound off" : "Sound on");
+    $<HTMLElement>("mute-label").textContent = muted ? "On" : "Off";
+    mute.setAttribute("aria-label", muted ? "Muted" : "Unmuted");
     mute.dataset.tone = muted ? "muted" : "unmuted";
   }
   let tabMessage = data.warning;

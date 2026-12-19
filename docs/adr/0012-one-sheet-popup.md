@@ -11,7 +11,7 @@ The popup stacked separate cards for the current tab, the Advanced disclosure, a
 - **One sheet.** Sections sit directly on the page ground, separated by 1px hairlines, with no card fill or shadow outside the dialog. One inline gutter (`--gutter`) holds the column.
 - **Order follows the job.** Brand and mute state, then the current tab and its two mute actions, then the Rules editor, then the preferences. Preferences are always visible; the Advanced disclosure is gone.
 - **Segmented mute actions.** Mute Domain and Mute URL share one bordered control so they read as one choice.
-- **State as dot and word.** The mute state is a coloured dot with the word On or Off, not a filled pill. The same words name the toolbar tooltip (`Audion — On` / `Audion — Off`) and the accessible name is Sound on or Sound off. Teal marks active or unmuted state, flare marks muted state and warnings, and neutral hairlines carry everything else.
+- **State as dot and word.** The mute state is a coloured dot with the word On when the tab is muted and Off when it is not, not a filled pill. The toolbar tooltip spells the state out (`Audion — Muted` / `Audion — Unmuted`), and the accessible name of the dot is Muted or Unmuted. Teal marks active or unmuted state, flare marks muted state and warnings, and neutral hairlines carry everything else.
 - **Quieter warnings.** Issues and notices are margin notes with a leading accent rather than filled warning boxes.
 - **Slimmer switches.** The switch keeps the fixed label-slot geometry but shrinks to a 44x24 track so the label leads.
 
