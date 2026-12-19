@@ -353,12 +353,16 @@ const secureKey = async (keyPath: string): Promise<void> => {
         ? `${process.env.USERDOMAIN}\\${process.env.USERNAME}`
         : process.env.USERNAME
       : "";
+    const command = user
+      ? `icacls "${keyPath}" /inheritance:r /grant:r "${user}:F"`
+      : 'icacls "<key>" /inheritance:r /grant:r "<you>:F"';
     const result = user
       ? spawnSync("icacls", [keyPath, "/inheritance:r", "/grant:r", `${user}:F`], { stdio: "ignore" })
       : { status: -1 };
     if (result.status !== 0) {
       console.warn(
-        "Warning: cannot restrict the signing key permissions (requires elevation on Windows); the key keeps its current permissions."
+        `Warning: cannot restrict the permissions of the signing key ${keyPath}; it keeps its current permissions. ` +
+          `In an elevated terminal, run: ${command}`
       );
     }
     return;

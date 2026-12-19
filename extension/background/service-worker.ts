@@ -28,6 +28,10 @@ interface WorkerMessage {
 const popupUrl = chrome.runtime.getURL("popup/popup.html");
 const workerId = crypto.randomUUID();
 
+// Editor IDs are `crypto.randomUUID()` values, so a canonical UUID shape is
+// enough to reject a malformed message before it reaches storage.
+const EDITOR_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
 let backgroundError = "";
 
 const reportFailure = (message: string): void => {
@@ -122,9 +126,10 @@ const inspect = async (tabId: number | undefined) => {
 
 const validEdit = (message: WorkerMessage): message is WorkerMessage & StagedEditInput =>
   typeof message.editorId === "string" &&
-  message.editorId.length === 36 &&
+  EDITOR_ID_PATTERN.test(message.editorId) &&
+  typeof message.sequence === "number" &&
   Number.isSafeInteger(message.sequence) &&
-  (message.sequence as number) > 0 &&
+  message.sequence > 0 &&
   typeof message.base === "string" &&
   typeof message.fallbackBase === "string" &&
   typeof message.text === "string";

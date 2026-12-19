@@ -6,7 +6,7 @@ import { editTextareaText } from "../storage/rule-edits.ts";
 import { RULE_STORAGE_KEY } from "../storage/rule-storage.ts";
 import type { RuleState } from "../storage/rule-storage.ts";
 import { createAutosave } from "./autosave.ts";
-import type { ApplyStagedEditMessage, StagedEditMessage, StatusOptions } from "./autosave.ts";
+import type { ApplyStagedEditMessage, AutosaveView, StagedEditMessage, StatusOptions } from "./autosave.ts";
 import { actionLabels } from "./labels.ts";
 
 interface InspectRequest {
@@ -135,11 +135,27 @@ const status = (text: string, { error = false, retry = false }: StatusOptions = 
   retryButton.hidden = !retry;
 };
 
+const renderActions = (save: AutosaveView): void => {
+  const writing = save.active > 0;
+  const unavailable =
+    currentTab?.supported !== true || writing || save.localTextWins || currentTabRevision !== state?.revision;
+  const labels = actionLabels(currentTab);
+  hostnameButton.textContent = labels.hostname;
+  urlButton.textContent = labels.url;
+  hostnameButton.disabled = unavailable || currentTab?.canToggleHostname !== true;
+  urlButton.disabled = unavailable;
+  applyDraftButton.disabled = writing || save.localTextWins;
+  discardDraftButton.disabled = writing || save.localTextWins;
+  for (const { toggle } of preferenceToggles) {
+    toggle.disabled = state === undefined || writing;
+  }
+};
+
 const autosave = createAutosave({
   send: request,
   onStatus: status,
   isDeferred: () => editorFocused && !closing,
-  onRender: () => renderActions(),
+  onRender: (save) => renderActions(save),
   onSettled: () => {
     void refresh();
   },
@@ -150,25 +166,6 @@ const autosave = createAutosave({
     }
   },
 });
-
-const renderActions = (): void => {
-  const writing = autosave.active > 0;
-  const unavailable =
-    currentTab?.supported !== true ||
-    writing ||
-    autosave.localTextWins ||
-    currentTabRevision !== state?.revision;
-  const labels = actionLabels(currentTab);
-  hostnameButton.textContent = labels.hostname;
-  urlButton.textContent = labels.url;
-  hostnameButton.disabled = unavailable || currentTab?.canToggleHostname !== true;
-  urlButton.disabled = unavailable;
-  applyDraftButton.disabled = writing || autosave.localTextWins;
-  discardDraftButton.disabled = writing || autosave.localTextWins;
-  for (const { toggle } of preferenceToggles) {
-    toggle.disabled = state === undefined || writing;
-  }
-};
 
 const renderDraft = (preferredId: string = draftChoice.value): void => {
   const drafts = state?.drafts ?? [];
@@ -186,7 +183,7 @@ const acceptState = (next: RuleState): void => {
     incognitoToggle.checked = state.incognitoAutoMute;
     muteAllToggle.checked = state.muteAll;
     renderDraft();
-    renderActions();
+    renderActions(autosave);
   }
   const current = state ?? next;
   if (!autosave.localTextWins && shownText !== current.text) {
@@ -195,28 +192,6 @@ const acceptState = (next: RuleState): void => {
     autosave.adopt(shownText);
     status("");
   }
-};
-
-const renderInspection = (data: Inspection): void => {
-  if (workerId !== undefined && data.workerId !== workerId) {
-    state = undefined;
-  }
-  ({ workerId } = data);
-  acceptState(data.state);
-  if (data.state.revision < (state?.revision ?? 0)) {
-    return;
-  }
-
-  $<HTMLElement>("private-access").hidden = data.privateAccess !== false;
-  if (data.privateAccess === false) {
-    incognitoToggle.setAttribute("aria-describedby", "private-access");
-  } else {
-    incognitoToggle.removeAttribute("aria-describedby");
-  }
-
-  renderTabState(data);
-  renderIssues(data);
-  renderActions();
 };
 
 const renderTabState = (data: Inspection): void => {
@@ -272,6 +247,28 @@ const renderIssues = (data: Inspection): void => {
     })
   );
   rules.disabled = autosave.applying;
+};
+
+const renderInspection = (data: Inspection): void => {
+  if (workerId !== undefined && data.workerId !== workerId) {
+    state = undefined;
+  }
+  ({ workerId } = data);
+  acceptState(data.state);
+  if (data.state.revision < (state?.revision ?? 0)) {
+    return;
+  }
+
+  $<HTMLElement>("private-access").hidden = data.privateAccess !== false;
+  if (data.privateAccess === false) {
+    incognitoToggle.setAttribute("aria-describedby", "private-access");
+  } else {
+    incognitoToggle.removeAttribute("aria-describedby");
+  }
+
+  renderTabState(data);
+  renderIssues(data);
+  renderActions(autosave);
 };
 
 const refresh = async (): Promise<void> => {
@@ -420,7 +417,7 @@ const selectTab = (id: number | undefined): void => {
   tabId = id;
   currentTab = undefined;
   removedRuleNotice = false;
-  renderActions();
+  renderActions(autosave);
   void refresh();
 };
 

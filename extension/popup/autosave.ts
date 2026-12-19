@@ -65,7 +65,7 @@ interface AutosaveOptions {
   send: (message: StagedEditMessage | ApplyStagedEditMessage) => Promise<unknown>;
   onStatus: (text: string, options?: StatusOptions) => void;
   onApplied: (state: RuleState, meta: AppliedMeta) => void;
-  onRender: () => void;
+  onRender: (view: AutosaveView) => void;
   onSettled: () => void;
   isDeferred: () => boolean;
 }
