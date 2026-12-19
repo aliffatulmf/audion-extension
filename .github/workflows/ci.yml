@@ -18,7 +18,7 @@ env:
 
 jobs:
   quality:
-    name: Types, lint, format
+    name: types, lint, format
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -32,7 +32,7 @@ jobs:
       - run: npm run fmt:style:check
 
   test:
-    name: Tests
+    name: tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -45,7 +45,7 @@ jobs:
       - run: npm run test:mem
 
   performance:
-    name: Performance budget
+    name: performance budget
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -57,7 +57,7 @@ jobs:
       - run: npm run test:perf
 
   package:
-    name: Package and verify CRX
+    name: package and verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [quality, test]
