@@ -15,11 +15,11 @@ The popup stacked separate cards for the current tab, the Advanced disclosure, a
 - **Quieter warnings.** Issues and notices are margin notes with a leading accent rather than filled warning boxes.
 - **Slimmer switches.** The switch keeps the fixed label-slot geometry but shrinks to a 44x24 track so the label leads.
 
-The icon glyph is redrawn inside the existing contract: the backdrop rect stays byte-identical across the default, Muted, and Unmuted icons, as ADR 0007 requires.
+The icon glyph is covered by [ADR 0013](./0013-sound-bar-icon-identity.md), which supersedes the artwork in ADR 0007 while keeping its one-silhouette rule.
 
 ## Consequences
 
-- Every control, id, status message, and workflow is preserved; only presentation changed.
+- Every control, status message, and workflow is preserved, and so is every id the scripts reference; the only id removed is `mute-settings`, the Advanced disclosure wrapper, and only presentation changed.
 - The popup is taller because nothing collapses, and the preferences are two short rows at the end.
 - Colour now means state, so a themed tint is no longer used for decoration.
 - `tests/icons.test.ts` still guards the shared silhouette, and the PNGs are regenerated from the SVG sources by `npm run icons`.
