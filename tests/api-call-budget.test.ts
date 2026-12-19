@@ -171,7 +171,7 @@ describe("toolbar icon call budget", () => {
     assert.equal(calls.setTitle, 2, "A changed tooltip is rewritten");
     assert.deepEqual(
       titles.map(({ title }) => title),
-      ["Audion — Muted", "Audion — Unmuted"]
+      ["Audion — Off", "Audion — On"]
     );
   });
 });

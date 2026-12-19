@@ -49,8 +49,6 @@
     system-ui,
     sans-serif;
   accent-color: var(--accent);
-  /* Ask for grayscale antialiasing so glyph edges stay even against the card
-     fill. Engines without the property ignore it. */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
@@ -60,69 +58,73 @@
   --teal: #1e4b4e;
   --flare: #ff4a1c;
 
-  --background: color-mix(in srgb, var(--paper) 93%, var(--teal));
+  /* One near-neutral ground; sections sit directly on it and are separated
+     by hairlines rather than by cards and shadows. */
+  --background: color-mix(in srgb, var(--paper) 94%, var(--teal));
+  --surface: color-mix(in srgb, var(--paper) 98%, var(--teal));
+  --surface-sunken: color-mix(in srgb, var(--paper) 88%, var(--teal));
   --foreground: var(--ink);
-  --switch-off: var(--ink);
-  --switch-on: color-mix(in srgb, var(--flare) 88%, var(--ink));
-  --switch-thumb-on: var(--ink);
-  --card: var(--paper);
-  --muted: color-mix(in srgb, var(--ink) 68%, var(--paper));
-  --border: color-mix(in srgb, var(--ink) 45%, var(--paper));
-  --input: color-mix(in srgb, var(--ink) 45%, var(--paper));
-  --hover: color-mix(in srgb, var(--teal) 12%, var(--paper));
+  --muted: color-mix(in srgb, var(--ink) 62%, var(--paper));
+  --faint: color-mix(in srgb, var(--ink) 40%, var(--paper));
+  --line: color-mix(in srgb, var(--ink) 14%, var(--paper));
+  --line-strong: color-mix(in srgb, var(--ink) 30%, var(--paper));
+  --hover: color-mix(in srgb, var(--ink) 6%, var(--paper));
+
+  /* Colour carries state only: teal for active, flare for muted and warnings. */
   --accent: var(--teal);
-  --accent-surface: color-mix(in srgb, var(--teal) 18%, var(--paper));
-  --tone-muted: color-mix(in srgb, var(--flare) 60%, var(--ink));
-  --tone-muted-surface: color-mix(in srgb, var(--flare) 12%, var(--paper));
-  --tone-unmuted: var(--teal);
-  --tone-unmuted-surface: color-mix(in srgb, var(--teal) 12%, var(--paper));
-  --warning: color-mix(in srgb, var(--flare) 60%, var(--ink));
-  --warning-surface: color-mix(in srgb, var(--flare) 10%, var(--paper));
-  --success: var(--teal);
-  --success-surface: color-mix(in srgb, var(--teal) 12%, var(--paper));
-  --ring: var(--ink);
-  --shadow: 0 1px 2px rgb(10 9 12 / 10%);
-  --shadow-raised: 0 4px 12px rgb(10 9 12 / 18%);
-  --backdrop: rgb(10 9 12 / 30%);
-  /* Every length below lands on a whole CSS pixel. The popup renders at 1x, so
-     a fractional radius or line box puts the edge on a half pixel and the
-     rasterizer has to resample it, which reads as a jagged or soft edge. */
-  --radius: 10px;
-  /* One inline gutter per card section. Rows add their own --row-bleed on top
-     of it for a full-width hover target, so the section body pays that bleed
-     back and the gap between a switch and the card edge stays one gutter.
-     The bleed is 4/5 of the gutter, so the body's inline padding is always
-     1.8x the gutter and the two stay in proportion if --section-pad changes. */
-  --section-pad: 10px;
-  --row-bleed: calc(var(--section-pad) * 0.8);
+  --accent-soft: color-mix(in srgb, var(--teal) 12%, var(--paper));
+  --accent-tint: color-mix(in srgb, var(--teal) 8%, var(--paper));
+  --accent-tint-strong: color-mix(in srgb, var(--teal) 16%, var(--paper));
+  --accent-text: color-mix(in srgb, var(--teal) 85%, var(--ink));
+  --muted-state: color-mix(in srgb, var(--flare) 55%, var(--ink));
+  --muted-state-soft: color-mix(in srgb, var(--flare) 10%, var(--paper));
+  --unmuted-state: var(--teal);
+  --unmuted-state-soft: color-mix(in srgb, var(--teal) 10%, var(--paper));
+  --warning: color-mix(in srgb, var(--flare) 55%, var(--ink));
+  --warning-soft: color-mix(in srgb, var(--flare) 9%, var(--paper));
+  --switch-off: color-mix(in srgb, var(--ink) 22%, var(--paper));
+  --switch-on: var(--teal);
+  --switch-thumb: var(--paper);
+  --switch-label: var(--paper);
+  --focus: var(--teal);
+  --backdrop: rgb(10 9 12 / 32%);
+
+  /* Every length lands on a whole CSS pixel: the popup renders at 1x, so a
+     fractional radius or line box reads as a soft or jagged edge. */
+  --radius: 8px;
+  --radius-sm: 6px;
+  --gutter: 16px;
+  --section-gap: 12px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --background: var(--ink);
+    --surface: color-mix(in srgb, var(--ink) 90%, var(--paper));
+    --surface-sunken: color-mix(in srgb, var(--ink) 82%, var(--paper));
     --foreground: var(--paper);
-    --switch-off: color-mix(in srgb, var(--paper) 45%, var(--ink));
-    --switch-on: var(--flare);
-    --switch-thumb-on: var(--ink);
-    --card: color-mix(in srgb, var(--ink) 88%, var(--paper));
-    --muted: color-mix(in srgb, var(--paper) 72%, var(--ink));
-    --border: color-mix(in srgb, var(--paper) 45%, var(--ink));
-    --input: color-mix(in srgb, var(--paper) 45%, var(--ink));
-    --hover: color-mix(in srgb, var(--ink) 78%, var(--paper));
+    --muted: color-mix(in srgb, var(--paper) 66%, var(--ink));
+    --faint: color-mix(in srgb, var(--paper) 38%, var(--ink));
+    --line: color-mix(in srgb, var(--paper) 14%, var(--ink));
+    --line-strong: color-mix(in srgb, var(--paper) 30%, var(--ink));
+    --hover: color-mix(in srgb, var(--paper) 7%, var(--ink));
     --accent: color-mix(in srgb, var(--teal) 45%, var(--paper));
-    --accent-surface: color-mix(in srgb, var(--teal) 30%, var(--ink));
-    --tone-muted: color-mix(in srgb, var(--flare) 62%, var(--paper));
-    --tone-muted-surface: color-mix(in srgb, var(--flare) 18%, var(--ink));
-    --tone-unmuted: color-mix(in srgb, var(--teal) 55%, var(--paper));
-    --tone-unmuted-surface: color-mix(in srgb, var(--teal) 22%, var(--ink));
+    --accent-soft: color-mix(in srgb, var(--teal) 26%, var(--ink));
+    --accent-tint: color-mix(in srgb, var(--teal) 22%, var(--ink));
+    --accent-tint-strong: color-mix(in srgb, var(--teal) 34%, var(--ink));
+    --accent-text: color-mix(in srgb, var(--teal) 60%, var(--paper));
+    --muted-state: color-mix(in srgb, var(--flare) 62%, var(--paper));
+    --muted-state-soft: color-mix(in srgb, var(--flare) 14%, var(--ink));
+    --unmuted-state: color-mix(in srgb, var(--teal) 55%, var(--paper));
+    --unmuted-state-soft: color-mix(in srgb, var(--teal) 20%, var(--ink));
     --warning: color-mix(in srgb, var(--flare) 62%, var(--paper));
-    --warning-surface: color-mix(in srgb, var(--flare) 16%, var(--ink));
-    --success: var(--paper);
-    --success-surface: color-mix(in srgb, var(--teal) 22%, var(--ink));
-    --ring: var(--paper);
-    --shadow: 0 1px 2px rgb(0 0 0 / 45%);
-    --shadow-raised: 0 4px 14px rgb(0 0 0 / 55%);
-    --backdrop: rgb(0 0 0 / 60%);
+    --warning-soft: color-mix(in srgb, var(--flare) 12%, var(--ink));
+    --switch-off: color-mix(in srgb, var(--paper) 18%, var(--ink));
+    --switch-on: color-mix(in srgb, var(--teal) 60%, var(--paper));
+    --switch-thumb: var(--ink);
+    --switch-label: var(--ink);
+    --focus: var(--paper);
+    --backdrop: rgb(0 0 0 / 62%);
   }
 }
 
@@ -144,34 +146,41 @@ body {
 
 main {
   display: grid;
-  gap: 12px;
-  padding: 14px 16px 16px;
 }
+
 p,
 h1,
 h2 {
   margin: 0;
 }
 
+/* Sections share one column rhythm: a gutter inline, a hairline between, and
+   no card or shadow on any of them. */
 .header,
-.tab-heading,
-.tab-status,
-.editor-heading,
-.save-row,
-.actions,
-.switch-row {
-  display: flex;
-  align-items: center;
+.current,
+.editor,
+.settings,
+.draft {
+  min-inline-size: 0;
+  padding: var(--section-gap) var(--gutter);
+}
+.current,
+.editor,
+.settings,
+.draft {
+  border-block-start: 1px solid var(--line);
 }
 
 .header {
-  justify-content: center;
-  gap: 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 12px 10px;
 }
 h1 {
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
-  letter-spacing: -0.4px;
+  letter-spacing: -0.2px;
   line-height: 20px;
 }
 
@@ -180,46 +189,57 @@ h1 {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  inline-size: 28px;
-  block-size: 28px;
-  border-radius: 8px;
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: var(--radius-sm);
   color: var(--accent);
-  background: var(--accent-surface);
+  background: var(--accent-soft);
 }
-
 .brand-mark span {
-  inline-size: 3px;
-  block-size: 8px;
-  border-radius: 2px;
+  inline-size: 2px;
+  block-size: 6px;
+  border-radius: 1px;
   background: currentColor;
 }
 .brand-mark span:nth-child(2) {
-  block-size: 14px;
+  block-size: 11px;
 }
 .brand-mark span:nth-child(3) {
-  block-size: 10px;
+  block-size: 8px;
 }
 
-.current,
-.draft {
-  min-inline-size: 0;
-  padding: 12px;
-  border-radius: calc(var(--radius) + 4px);
-  background: var(--card);
-  box-shadow: var(--shadow);
+/* Mute state reads as a dot and a word, not a pill: colour is the only loud
+   part and the text stays at body size. */
+.audio-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.state-dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.audio-state[data-tone="muted"] {
+  color: var(--muted-state);
+}
+.audio-state[data-tone="unmuted"] {
+  color: var(--unmuted-state);
 }
 
-.tab-heading {
-  justify-content: space-between;
-  gap: 10px;
-}
 .tab-id {
   min-inline-size: 0;
 }
 .hostname {
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 18px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
 }
 .hostname,
 .url-preview {
@@ -229,67 +249,17 @@ h1 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.tab-status {
-  flex-shrink: 0;
-  gap: 4px;
-}
-.pill {
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-  background: var(--background);
-  font-size: 11px;
-  font-weight: 550;
-  line-height: 16px;
-  white-space: nowrap;
-}
-.pill[data-tone="muted"] {
-  border-color: transparent;
-  color: var(--tone-muted);
-  background: var(--tone-muted-surface);
-}
-.pill[data-tone="unmuted"] {
-  border-color: transparent;
-  color: var(--tone-unmuted);
-  background: var(--tone-unmuted-surface);
-}
-
-.audio-state {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 36px;
-  block-size: 20px;
-  padding: 0;
-  overflow: clip;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-}
-
-.audio-state #mute-label {
-  display: inline-block;
-  inline-size: 20px;
-  text-align: center;
-}
-
 .url-preview {
-  margin: 0;
-  margin-block-start: 3px;
+  margin-block-start: 2px;
   color: var(--muted);
   font-size: 11px;
-  line-height: 17px;
+  line-height: 16px;
 }
 
 .actions {
+  display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-.tab-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-block-start: 11px;
 }
 
 button,
@@ -299,43 +269,59 @@ textarea {
   background: var(--background);
   font: inherit;
 }
-select {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+
+/* Two mute actions read as one segmented control: one border, one shared
+   edge, so they scan as a single choice rather than two equal calls. */
+.tab-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  margin-block-start: 10px;
+}
+.tab-actions button {
+  min-block-size: 34px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: 0;
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+.tab-actions button:first-child {
+  border-start-start-radius: var(--radius);
+  border-end-start-radius: var(--radius);
+}
+.tab-actions button:last-child {
+  border-inline-start: 0;
+  border-start-end-radius: var(--radius);
+  border-end-end-radius: var(--radius);
 }
 
-/* Borderless and shadowless, so the fill alone separates a button from the
-   card behind it, which is the same colour as the page. */
 button {
-  min-block-size: 38px;
-  padding: 6px 14px;
-  border: 0;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--foreground) 8%, var(--background));
-  box-shadow: none;
   cursor: pointer;
   font-weight: 600;
 }
-
-/* Icon buttons own their hover fill, so they are excluded here. */
-button:hover:enabled:not(.info-icon, .close-button) {
-  background: color-mix(in srgb, var(--foreground) 15%, var(--background));
+button:hover:enabled {
+  background: var(--hover);
+}
+.tab-actions button:hover:enabled {
+  background: var(--accent-tint-strong);
 }
 button:disabled {
   cursor: default;
-  opacity: 0.5;
+  opacity: 0.45;
 }
-:is(button, textarea, select, summary, input):focus-visible {
-  outline: 2px solid var(--ring);
+:is(button, textarea, select, input):focus-visible {
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
 .editor {
   display: grid;
-  min-inline-size: 0;
   gap: 6px;
 }
 .editor-heading {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 4px 10px;
@@ -343,74 +329,25 @@ button:disabled {
 .editor-title {
   display: flex;
   align-items: center;
-  gap: 4px;
-}
-.editor-title label {
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
+  gap: 2px;
 }
 label {
-  font-weight: 650;
+  font-weight: 600;
 }
-.save-row {
-  flex-wrap: wrap;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 11px;
-}
-#save-status[data-error="true"] {
-  color: var(--warning);
-}
-
-textarea {
-  display: block;
-  inline-size: 100%;
-  min-inline-size: 0;
-  min-block-size: 67px;
-  max-block-size: 252px;
-  padding: 8px 10px;
-  border: 1px solid var(--input);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  font:
-    13px/20px ui-monospace,
-    "Cascadia Code",
-    Consolas,
-    monospace;
-  resize: vertical;
-}
-textarea::placeholder {
-  color: var(--muted);
-  opacity: 0.7;
-}
-
-select {
-  border-color: var(--input);
-  padding: 5px 7px;
-}
-.issues,
-.notice {
-  font-size: 11px;
-  line-height: 17px;
-}
-
-.editor-heading {
-  position: relative;
+.editor-title label {
+  font-size: 13px;
 }
 .info-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 32px;
-  min-inline-size: 32px;
-  margin-inline-start: 0;
+  min-block-size: 28px;
+  min-inline-size: 28px;
   padding: 0;
   border: none;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
-  box-shadow: none;
   line-height: 0;
 }
 .info-icon:hover {
@@ -418,66 +355,56 @@ select {
   background: var(--hover);
 }
 
-.info-modal {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
-  padding: 16px;
-  inline-size: min(calc(100vw - 24px), 360px);
-  border: none;
-  border-radius: var(--radius);
-  background: var(--card);
-  box-shadow: var(--shadow-raised);
-  color: var(--foreground);
-}
-.info-modal::backdrop {
-  background: var(--backdrop);
-}
-.info-modal h2 {
-  margin-block-end: 8px;
-  font-size: 15px;
-}
-
-.info-list {
-  margin: 0;
-  padding-inline-start: 18px;
-  display: grid;
-  gap: 4px;
-}
-.info-list code {
-  padding: 0 3px;
-  border-radius: 4px;
-  background: var(--hover);
-  font:
-    12px/18px ui-monospace,
-    "Cascadia Code",
-    Consolas,
-    monospace;
-}
-
-.close-button {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: inline-flex;
+.save-row {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  min-block-size: 32px;
-  min-inline-size: 32px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius);
+  flex-wrap: wrap;
+  gap: 6px;
   color: var(--muted);
-  background: transparent;
-  cursor: pointer;
-  box-shadow: none;
+  font-size: 11px;
+  line-height: 16px;
 }
-.close-button:hover {
-  color: var(--foreground);
-  background: var(--hover);
+#save-status[data-error="true"] {
+  color: var(--warning);
+}
+#retry {
+  min-block-size: 24px;
+  padding: 1px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
 }
 
+textarea {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 116px;
+  max-block-size: 252px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font:
+    13px/20px "JetBrains Mono",
+    ui-monospace,
+    monospace;
+  resize: vertical;
+}
+textarea::placeholder {
+  color: var(--faint);
+}
+[aria-invalid="true"] {
+  border-color: var(--warning);
+}
+
+/* Issues and notices are margin notes: a hairline accent on the leading edge
+   carries the warning without a filled box competing with the editor. */
+.issues,
+.notice {
+  font-size: 11px;
+  line-height: 16px;
+}
 .issues,
 .notice,
 [data-error="true"] {
@@ -485,37 +412,37 @@ select {
 }
 .notice {
   margin-block-start: 8px;
-  padding: 6px 10px;
-  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
-  border-radius: var(--radius);
-  background: rgb(255 74 28 / 14%);
+  padding: 4px 0 4px 8px;
+  border-inline-start: 2px solid var(--warning);
 }
 .issues {
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
-  border-radius: var(--radius);
-  background: rgb(255 74 28 / 14%);
+  padding: 4px 0 4px 8px;
+  border-inline-start: 2px solid var(--warning);
+  background: var(--warning-soft);
 }
 .issues ul {
-  margin: 3px 0 0;
+  margin: 2px 0 0;
   padding-inline-start: 14px;
   max-block-size: 98px;
   overflow: auto;
 }
-[aria-invalid="true"] {
-  border-color: var(--warning);
+
+.settings {
+  display: grid;
+  gap: 2px;
 }
 .switch-row {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  min-block-size: 44px;
-  margin-inline: calc(-1 * var(--row-bleed));
-  padding-inline: var(--row-bleed);
-  border-radius: var(--radius);
+  min-block-size: 38px;
+  margin-inline: calc(-1 * var(--gutter) + 6px);
+  padding-inline: calc(var(--gutter) - 6px);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   user-select: none;
 }
-.switch-row:hover:has(input:enabled),
-.switch-row:focus-within {
+.switch-row:hover:has(input:enabled) {
   background: var(--hover);
 }
 .switch-row:has(input:disabled) {
@@ -527,20 +454,18 @@ select {
   font-weight: 600;
   cursor: inherit;
 }
+.switch-row:hover .switch-label {
+  color: var(--foreground);
+}
+
 .switch {
   /* Switch geometry is declared once here and every other length below is
      derived from it, so the track, the thumb, its travel and the label slot
-     can never drift apart.
-     --switch-travel is the distance the thumb moves: the track less the thumb
-     and the gutter on each side.
-     --switch-slot is the run of track left free beside the thumb: the track
-     less the thumb and one gutter. A label centred in that slot therefore sits
-     exactly one travel away from the slot on the other side, which is what
-     makes the two labels mirror images about the track centre. */
-  --switch-track: 56px;
-  --switch-block: 30px;
-  --switch-thumb: 22px;
-  --switch-gutter: 4px;
+     can never drift apart. */
+  --switch-track: 44px;
+  --switch-block: 24px;
+  --switch-thumb: 18px;
+  --switch-gutter: 3px;
   --switch-travel: calc(var(--switch-track) - var(--switch-thumb) - var(--switch-gutter) * 2);
   --switch-slot: calc(var(--switch-track) - var(--switch-thumb) - var(--switch-gutter));
   position: relative;
@@ -564,23 +489,21 @@ select {
   content: "";
   position: absolute;
   inset: 0;
-  border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--switch-off);
   transition: background 120ms ease-out;
 }
 .switch:has(input:checked)::before {
-  border-color: transparent;
   background: var(--switch-on);
 }
 .switch:has(input:disabled)::before {
-  opacity: 0.5;
+  opacity: 0.45;
 }
 .switch:has(input:disabled) {
   cursor: default;
 }
 .switch:focus-within {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-radius: 999px;
 }
@@ -591,28 +514,25 @@ select {
   inline-size: var(--switch-thumb);
   block-size: var(--switch-thumb);
   border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  background: var(--switch-thumb);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
   transition: translate 120ms ease-out;
 }
 .switch:has(input:checked) .switch-thumb {
   translate: var(--switch-travel) 0;
-  background: var(--switch-thumb-on);
 }
 .switch-text {
   position: absolute;
   inset-block-start: 50%;
   /* A fixed slot, not a shrink-to-fit box: the label is anchored by its box
      rather than its glyph advance, so swapping "On" for a longer or shorter
-     word can neither resize the box nor drag the glyphs sideways. The slot is
-     the free run of track beside the thumb, so the two labels are mirror
-     images about the track centre and sit exactly one thumb-travel apart. */
+     word can neither resize the box nor drag the glyphs sideways. */
   inline-size: var(--switch-slot);
   text-align: center;
   white-space: nowrap;
   translate: 0 -50%;
-  color: var(--paper);
-  font-size: 10px;
+  color: var(--switch-label);
+  font-size: 9px;
   font-weight: 700;
   line-height: 10px;
   pointer-events: none;
@@ -632,83 +552,102 @@ select {
 .switch:has(input:checked) .switch-off {
   opacity: 0;
 }
-.switch:has(input:checked) .switch-text {
-  color: var(--switch-thumb-on);
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .switch::before,
-  .switch-thumb {
-    transition: none;
-  }
-}
-.mute-settings {
-  interpolate-size: allow-keywords;
-  border-radius: var(--radius);
-  background: var(--card);
-}
-.mute-settings::details-content {
-  overflow: clip;
-  /* Keeps layout containment constant across states; without it the
-     content-visibility toggle jitters on .private-access's outward margin. */
-  contain: layout;
-  transition:
-    block-size 180ms ease-out,
-    content-visibility 180ms ease-out;
-  transition-behavior: allow-discrete;
-}
-.mute-settings:not([open])::details-content {
-  block-size: 0;
-}
-.mute-settings > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-block-size: 40px;
-  padding: var(--section-pad) calc(var(--section-pad) + var(--row-bleed));
-  color: var(--muted);
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-.mute-settings > summary::-webkit-details-marker {
-  display: none;
-}
-.mute-settings > summary::after {
-  content: "";
-  flex: 0 0 5px;
-  block-size: 5px;
-  border: solid currentColor;
-  border-width: 0 1px 1px 0;
-  transform: translateY(-1px) rotate(45deg);
-  transition: transform 180ms ease-out;
-}
-.mute-settings[open] > summary::after {
-  transform: translateY(1px) rotate(225deg);
-}
-.mute-settings > summary:hover {
-  color: var(--foreground);
-}
-.mute-body {
-  padding: var(--section-pad) calc(var(--section-pad) + var(--row-bleed));
-}
 .private-access {
-  margin-block-start: 8px;
+  margin-block-start: 4px;
+  padding-inline-start: 0;
   color: var(--muted);
   font-size: 11px;
+  line-height: 16px;
 }
 
 .draft {
   display: grid;
   gap: 8px;
 }
+.draft label {
+  font-size: 13px;
+}
+select {
+  padding: 5px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+.draft textarea {
+  min-block-size: 88px;
+}
+.draft .actions button {
+  min-block-size: 32px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: var(--radius-sm);
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  font-size: 12px;
+}
+.draft .actions button:hover:enabled {
+  background: var(--accent-tint-strong);
+}
+
+.info-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: 16px;
+  inline-size: min(calc(100vw - 24px), 360px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
+}
+.info-modal::backdrop {
+  background: var(--backdrop);
+}
+.info-modal h2 {
+  margin-block-end: 8px;
+  font-size: 15px;
+}
+.info-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.info-list code {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--surface-sunken);
+  font:
+    12px/18px "JetBrains Mono",
+    ui-monospace,
+    monospace;
+}
+.close-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 28px;
+  min-inline-size: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+.close-button:hover {
+  background: var(--accent-tint-strong);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after,
-  *::details-content {
+  *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
@@ -717,17 +656,21 @@ select {
 @media (forced-colors: active) {
   button,
   select,
-  textarea,
-  .pill {
+  textarea {
     border-color: CanvasText;
   }
-  /* The system replaces the button fill, so the edge has to come back. */
-  button:not(.info-icon, .close-button) {
-    border: 1px solid CanvasText;
+  .tab-actions button:last-child {
+    border-inline-start: 0;
   }
-  .pill[data-tone="muted"],
-  .pill[data-tone="unmuted"],
-  .issues {
+  .audio-state {
+    color: CanvasText;
+  }
+  .state-dot {
+    background: CanvasText;
+  }
+  .issues,
+  .notice {
+    border-inline-start-color: CanvasText;
     color: CanvasText;
     background: Canvas;
   }

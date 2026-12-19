@@ -2,8 +2,8 @@ import type { TabSnapshot } from "./tab-controller.ts";
 
 export const TAB_ICON_SIZES = [16, 24, 32];
 
-const MUTED_TITLE = "Audion — Muted";
-const UNMUTED_TITLE = "Audion — Unmuted";
+const MUTED_TITLE = "Audion — Off";
+const UNMUTED_TITLE = "Audion — On";
 
 export interface TabActionApi {
   setIcon: (details: { tabId: number; path: Record<string, string> }) => Promise<void>;
