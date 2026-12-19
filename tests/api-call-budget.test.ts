@@ -14,8 +14,17 @@ interface HarnessOptions {
   muted?: boolean;
 }
 
+type FixtureTab = TabSnapshot & { active?: boolean };
+
+const requireTab = (records: Map<number, FixtureTab>, id: number): FixtureTab => {
+  const tab = records.get(id);
+  if (!tab) {
+    throw new Error(`No tab ${id} in the fixture.`);
+  }
+  return tab;
+};
+
 const harness = ({ tabCount = 20, rules = "unmatched.test", muted = false }: HarnessOptions = {}) => {
-  type FixtureTab = TabSnapshot & { active?: boolean };
   const records = new Map<number, FixtureTab>();
   for (let id = 1; id <= tabCount; id += 1) {
     records.set(id, {
@@ -58,7 +67,7 @@ const harness = ({ tabCount = 20, rules = "unmatched.test", muted = false }: Har
     },
     async update(id: number, { muted: next }: { muted: boolean }): Promise<TabSnapshot> {
       calls.update += 1;
-      const tab = records.get(id) as FixtureTab;
+      const tab = requireTab(records, id);
       tab.mutedInfo = { muted: next, reason: "extension", extensionId };
       for (const handler of updates) {
         handler(id, { mutedInfo: tab.mutedInfo }, structuredClone(tab));
@@ -142,7 +151,7 @@ describe("toolbar icon call budget", () => {
 
   it("rewrites the tooltip only on change", async () => {
     const { icon, records, calls } = harness({ tabCount: 1, muted: true });
-    const tab = records.get(1) as TabSnapshot;
+    const tab: TabSnapshot = requireTab(records, 1);
     for (let pass = 0; pass < 3; pass += 1) {
       await icon.refresh(1, tab);
     }
@@ -155,7 +164,7 @@ describe("toolbar icon call budget", () => {
       tabCount: 1,
       muted: true,
     });
-    const tab = records.get(1) as TabSnapshot;
+    const tab: TabSnapshot = requireTab(records, 1);
     await icon.refresh(1, tab);
     tab.mutedInfo = { muted: false };
     await icon.refresh(1, tab);

@@ -11,6 +11,8 @@ import { chmod, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/pr
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 
+import { runIfMain } from "./cli.ts";
+
 const root = resolve(import.meta.dirname, "..");
 const defaultExtension = resolve(root, "dist", "unpacked");
 export const defaultOutDir = resolve(root, "dist", "packed");
@@ -22,6 +24,13 @@ const CRX_MAGIC = "Cr24";
 const CRX_VERSION = 3;
 const SIGNATURE_CONTEXT = Buffer.from("CRX3 SignedData\0", "latin1");
 const SKIPPED_FILES = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
+
+const errnoCode = (error: unknown): string | undefined =>
+  typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
+    ? error.code
+    : undefined;
+
+const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 let crcTable: number[] | undefined;
 
@@ -175,6 +184,11 @@ const readFields = (buffer: Buffer): Field[] => {
   return fields;
 };
 
+const bufferField = (fields: Field[], field: number): Buffer | undefined => {
+  const value = fields.find((entry) => entry.field === field)?.value;
+  return Buffer.isBuffer(value) ? value : undefined;
+};
+
 export const crxIdBytes = (publicKeyDer: Buffer): Buffer =>
   createHash("sha256").update(publicKeyDer).digest().subarray(0, 16);
 
@@ -206,8 +220,8 @@ export const parseCrx = (buffer: Buffer): ParsedCrx => {
   const payload = buffer.subarray(12 + headerLength);
   const fields = readFields(header);
 
-  const proof = fields.find((entry) => entry.field === 2)?.value as Buffer | undefined;
-  const signedHeaderData = fields.find((entry) => entry.field === 10_000)?.value as Buffer | undefined;
+  const proof = bufferField(fields, 2);
+  const signedHeaderData = bufferField(fields, 10_000);
   if (!proof || !signedHeaderData) {
     throw new Error("CRX header is missing its signature");
   }
@@ -217,10 +231,10 @@ export const parseCrx = (buffer: Buffer): ParsedCrx => {
     version,
     headerLength,
     payload,
-    publicKey: proofFields.find((entry) => entry.field === 1)?.value as Buffer | undefined,
-    signature: proofFields.find((entry) => entry.field === 2)?.value as Buffer | undefined,
+    publicKey: bufferField(proofFields, 1),
+    signature: bufferField(proofFields, 2),
     signedHeaderData,
-    crxId: readFields(signedHeaderData).find((entry) => entry.field === 1)?.value as Buffer | undefined,
+    crxId: bufferField(readFields(signedHeaderData), 1),
   };
 };
 
@@ -359,10 +373,10 @@ const cleanOutput = async (outDir: string, keyPath: string): Promise<void> => {
   try {
     entries = await readdir(outDir);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (errnoCode(error) === "ENOENT") {
       return;
     }
-    throw new Error(`Cannot clean ${outDir}: ${(error as Error).message}`, { cause: error });
+    throw new Error(`Cannot clean ${outDir}: ${errorMessage(error)}`, { cause: error });
   }
   for (const entry of entries) {
     if (resolve(outDir, entry) === resolve(keyPath)) {
@@ -383,8 +397,8 @@ const loadKey = async (keyPath: string): Promise<LoadedKey> => {
   try {
     privateKey = createPrivateKey(await readFile(keyPath));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      throw new Error(`Cannot read signing key ${keyPath}: ${(error as Error).message}`, {
+    if (errnoCode(error) !== "ENOENT") {
+      throw new Error(`Cannot read signing key ${keyPath}: ${errorMessage(error)}`, {
         cause: error,
       });
     }
@@ -436,7 +450,7 @@ export const buildCrx = async (options: BuildOptions = {}): Promise<BuildSummary
   try {
     manifest = JSON.parse(await readFile(join(extensionDir, "manifest.json"), "utf-8"));
   } catch (error) {
-    throw new Error(`Cannot read manifest.json in ${extensionDir}: ${(error as Error).message}`, {
+    throw new Error(`Cannot read manifest.json in ${extensionDir}: ${errorMessage(error)}`, {
       cause: error,
     });
   }
@@ -543,11 +557,4 @@ const main = async (): Promise<void> => {
   console.log(`\nID: ${summary.id}`);
 };
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
-  try {
-    await main();
-  } catch (error) {
-    console.error((error as Error).message);
-    process.exitCode = 1;
-  }
-}
+await runIfMain(import.meta.filename, main);

@@ -38,6 +38,13 @@ interface ScanState {
 
 type ScanResult = string | null | undefined;
 
+const requireFrame = (frame: GroupFrame | undefined): GroupFrame => {
+  if (!frame) {
+    throw new Error("The group scan lost its root frame.");
+  }
+  return frame;
+};
+
 const scanEscape = (scan: ScanState): ScanResult => {
   const { pattern, unicode, unicodeSets } = scan;
   scan.index += 1;
@@ -74,9 +81,9 @@ const scanGroupClose = (scan: ScanState): ScanResult => {
   if (scan.groups.length === 1) {
     return "This regex closes a group that was never opened.";
   }
-  const closed = scan.groups.pop() as GroupFrame;
+  const closed = requireFrame(scan.groups.pop());
   scan.atom = closed;
-  const parent = scan.groups.at(-1) as GroupFrame;
+  const parent = requireFrame(scan.groups.at(-1));
   parent.choices = Math.min(parent.choices * closed.choices, SATURATED_CHOICES);
   parent.unbounded += closed.unbounded;
   parent.variable ||= closed.variable;
@@ -86,7 +93,7 @@ const scanGroupClose = (scan: ScanState): ScanResult => {
 
 const scanAlternative = (scan: ScanState): void => {
   const { pattern, groups, index, sticky } = scan;
-  const current = groups.at(-1) as GroupFrame;
+  const current = requireFrame(groups.at(-1));
   if (groups.length === 1 && !sticky && pattern[index + 1] !== "^") {
     scan.anchored = false;
   }
@@ -113,7 +120,7 @@ const repetitionIsRisky = (minimum: number, maximum: number, atom: GroupFrame | 
 
 const scanRepetition = (scan: ScanState, char: string): ScanResult => {
   const { pattern } = scan;
-  const current = scan.groups.at(-1) as GroupFrame;
+  const current = requireFrame(scan.groups.at(-1));
   let range: RegExpExecArray | null = null;
   if (char === "{") {
     REPETITION.lastIndex = scan.index;
@@ -189,7 +196,7 @@ const scanCharacter = (scan: ScanState): ScanResult => {
 };
 
 const finalIssue = (scan: ScanState): string | null => {
-  const { choices, unbounded } = scan.groups[0] as GroupFrame;
+  const { choices, unbounded } = requireFrame(scan.groups[0]);
   if (unbounded && !scan.anchored) {
     return "Start regexes with unbounded repetition at ^, or use the sticky y flag.";
   }

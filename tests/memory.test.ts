@@ -41,7 +41,14 @@ describe("lifecycle memory", () => {
             mutedInfo: { muted: false },
           };
         },
-      } as never,
+        async update() {
+          // The heap check only ever mutes; the returned snapshot is unused.
+          return {};
+        },
+        async query() {
+          return [];
+        },
+      },
       "audion-test",
       {
         async readPolicy() {
@@ -74,7 +81,7 @@ describe("lifecycle memory", () => {
         async get() {
           return { mutedInfo: { muted: false } };
         },
-      } as never,
+      },
       {
         async setIcon() {},
         async setTitle() {},

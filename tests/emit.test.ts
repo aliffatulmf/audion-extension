@@ -1,19 +1,10 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { emitExtension } from "../scripts/emit.ts";
-
-const withWorkspace = async <T>(run: (directory: string) => Promise<T>): Promise<T> => {
-  const directory = await mkdtemp(join(tmpdir(), "audion-emit-"));
-  try {
-    return await run(directory);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-};
+import { withWorkspace } from "./helpers/workspace.ts";
 
 const writeSource = async (source: string): Promise<void> => {
   await mkdir(join(source, "background"), { recursive: true });
@@ -27,7 +18,7 @@ const writeSource = async (source: string): Promise<void> => {
 
 describe("emitting the browser build", () => {
   it("transpiles TypeScript and rewrites specifiers, markup, and the manifest", async () => {
-    await withWorkspace(async (directory) => {
+    await withWorkspace("audion-emit-", async (directory) => {
       const source = join(directory, "extension");
       const output = join(directory, "dist");
       await writeSource(source);
@@ -47,7 +38,7 @@ describe("emitting the browser build", () => {
   });
 
   it("copies binary assets byte-for-byte", async () => {
-    await withWorkspace(async (directory) => {
+    await withWorkspace("audion-emit-", async (directory) => {
       const source = join(directory, "extension");
       const output = join(directory, "dist");
       await writeSource(source);
@@ -62,7 +53,7 @@ describe("emitting the browser build", () => {
   });
 
   it("drops stale output", async () => {
-    await withWorkspace(async (directory) => {
+    await withWorkspace("audion-emit-", async (directory) => {
       const source = join(directory, "extension");
       const output = join(directory, "dist", "unpacked");
       await writeSource(source);

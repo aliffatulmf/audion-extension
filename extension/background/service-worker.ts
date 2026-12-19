@@ -89,9 +89,10 @@ void (async () => {
   }
 })();
 
-const inspect = async (tabId: number) => {
+const inspect = async (tabId: number | undefined) => {
+  const target = typeof tabId === "number" && Number.isInteger(tabId) && tabId >= 0 ? tabId : undefined;
   const [tab, privateAccess] = await Promise.allSettled([
-    Number.isInteger(tabId) && tabId >= 0 ? chrome.tabs.get(tabId) : undefined,
+    target === undefined ? undefined : chrome.tabs.get(target),
     chrome.extension.isAllowedIncognitoAccess(),
   ]);
   const state = await storage.read();
@@ -156,7 +157,11 @@ const setMembership = async (message: WorkerMessage): Promise<{ state: RuleState
 const handleMessage = async (message: WorkerMessage): Promise<unknown> => {
   switch (message.type) {
     case "inspect": {
-      return inspect(message.tabId as number);
+      const { tabId } = message;
+      if (tabId !== undefined && typeof tabId !== "number") {
+        throw new TypeError("Invalid tab ID.");
+      }
+      return inspect(tabId);
     }
 
     case "stage-edit": {
@@ -215,8 +220,10 @@ const initializeTabs = async (): Promise<void> => {
   void tabs.reconcileAll();
   try {
     const activeTabs = await chrome.tabs.query({ active: true });
-    for (const tab of activeTabs) {
-      void audioIcon.refresh(tab.id as number, tab);
+    for (const { id, ...tab } of activeTabs) {
+      if (id !== undefined) {
+        void audioIcon.refresh(id, { id, ...tab });
+      }
     }
   } catch {
     reportIconFailure();

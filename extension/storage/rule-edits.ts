@@ -60,9 +60,12 @@ export const editTextareaText = (stored: string, shown: string): string => {
     index += stored[index] === "\r" && stored[index + 1] === "\n" ? 2 : 1;
     boundaries.push(index);
   }
-  const start = boundaries[edit.start] as number;
-  const end = boundaries[edit.end] as number;
-  const separator = (stored.match(/\r\n|\n|\r/u) as RegExpMatchArray)[0] as string;
+  const start = boundaries[edit.start];
+  const end = boundaries[edit.end];
+  if (start === undefined || end === undefined) {
+    throw new Error("A text edit fell outside the stored text.");
+  }
+  const separator = stored.match(/\r\n|\n|\r/u)?.[0] ?? "\n";
   let insert = edit.insert.replaceAll("\n", separator);
   const left = stored[start - 1];
   const right = stored[end];

@@ -3,32 +3,77 @@ import assert from "node:assert/strict";
 import { setRuleMembership } from "../extension/core/rule-matcher.ts";
 import { parseWebUrl } from "../extension/core/url-utils.ts";
 import { editTextareaText, mergeRuleText } from "../extension/storage/rule-edits.ts";
-import type { StagedEditInput, StorageArea } from "../extension/storage/rule-storage.ts";
+import type {
+  PendingEdits,
+  RuleDraft,
+  StagedEdit,
+  StagedEditInput,
+  StorageArea,
+} from "../extension/storage/rule-storage.ts";
 import { createRuleStorage, PENDING_EDITS_KEY, RULE_STORAGE_KEY } from "../extension/storage/rule-storage.ts";
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+// The stored record is partial: preferences only appear once a write persists them.
 interface StoredState {
   revision: number;
   text: string;
-  drafts: { id: string; text: string }[];
+  drafts: RuleDraft[];
   incognitoAutoMute?: boolean;
   muteAll?: boolean;
 }
 
-type StoredPending = Record<
-  string,
-  { sequence: number; base: string; fallbackBase: string; contiguous: boolean; text: string }
->;
+const decodeDrafts = (value: unknown): RuleDraft[] =>
+  Array.isArray(value)
+    ? value.filter(
+        (draft): draft is RuleDraft =>
+          isRecord(draft) && typeof draft.id === "string" && typeof draft.text === "string"
+      )
+    : [];
+
+const decodeState = (value: unknown): StoredState => {
+  const state = isRecord(value) ? value : {};
+  const { revision, text, drafts, incognitoAutoMute, muteAll } = state;
+  return {
+    revision: typeof revision === "number" ? revision : 0,
+    text: typeof text === "string" ? text : "",
+    drafts: decodeDrafts(drafts),
+    ...(typeof incognitoAutoMute === "boolean" ? { incognitoAutoMute } : {}),
+    ...(typeof muteAll === "boolean" ? { muteAll } : {}),
+  };
+};
+
+const decodePending = (value: unknown): PendingEdits => {
+  const entries = isRecord(value)
+    ? Object.entries(value).filter(
+        (entry): entry is [string, StagedEdit] =>
+          isRecord(entry[1]) && typeof entry[1].sequence === "number" && typeof entry[1].text === "string"
+      )
+    : [];
+  return Object.fromEntries(entries);
+};
 
 const fixture = (initialText = "") => {
-  let disk: Record<string, unknown> = {
-    [RULE_STORAGE_KEY]: { revision: 1, text: initialText, drafts: [] },
-  };
+  // Preferences are absent until a write persists them, as in a fresh install.
+  const initial: StoredState = { revision: 1, text: initialText, drafts: [] };
+
+  let disk: Record<string, unknown> = { [RULE_STORAGE_KEY]: initial };
   let nextWrite: (() => Promise<void>) | undefined;
   let changes = 0;
   const scopes: string[] = [];
+  const state = (): StoredState => decodeState(disk[RULE_STORAGE_KEY]);
+  const pendingEdits = (): PendingEdits => decodePending(disk[PENDING_EDITS_KEY]);
+  // The storage API is generic over the caller's expected value type, so the mock
+  // returns whatever the caller asked for rather than one concrete shape.
+  const hasValue = <T>(value: unknown): value is T => value !== undefined;
+  const read = <T>(key: string): Record<string, T> => {
+    const value = structuredClone(disk[key]);
+    return hasValue<T>(value) ? { [key]: value } : {};
+  };
   const area: StorageArea = {
-    async get<T>(): Promise<Record<string, T>> {
-      return structuredClone(disk) as Record<string, T>;
+    async get<T>(key: string): Promise<Record<string, T>> {
+      return read<T>(key);
     },
     async set(value) {
       if (nextWrite) {
@@ -48,8 +93,8 @@ const fixture = (initialText = "") => {
     delayNextWrite: (write: () => Promise<void>) => {
       nextWrite = write;
     },
-    disk: () => disk[RULE_STORAGE_KEY] as StoredState,
-    pending: () => disk[PENDING_EDITS_KEY] as StoredPending,
+    disk: state,
+    pending: pendingEdits,
     changes: () => changes,
     scopes: () => scopes,
   };

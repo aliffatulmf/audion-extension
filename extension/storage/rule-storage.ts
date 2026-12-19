@@ -62,16 +62,24 @@ interface CommitOptions {
   clearPendingEditor?: string;
 }
 
-const decode = (value: RuleState | undefined): RuleState => {
-  const revision = value?.revision;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const decode = (value: unknown): RuleState => {
+  const state = isRecord(value) ? value : {};
+  const { revision } = state;
+  const { drafts } = state;
   return {
-    revision: Number.isSafeInteger(revision) && (revision as number) >= 0 ? (revision as number) : 0,
-    text: typeof value?.text === "string" ? value.text : "",
-    incognitoAutoMute: value?.incognitoAutoMute !== false,
-    muteAll: value?.muteAll === true,
-    drafts: Array.isArray(value?.drafts)
-      ? value.drafts
-          .filter((draft) => typeof draft?.id === "string" && typeof draft?.text === "string")
+    revision: typeof revision === "number" && Number.isSafeInteger(revision) && revision >= 0 ? revision : 0,
+    text: typeof state.text === "string" ? state.text : "",
+    incognitoAutoMute: state.incognitoAutoMute !== false,
+    muteAll: state.muteAll === true,
+    drafts: Array.isArray(drafts)
+      ? drafts
+          .filter(
+            (draft): draft is RuleDraft =>
+              isRecord(draft) && typeof draft.id === "string" && typeof draft.text === "string"
+          )
           .map(({ id, text }) => ({ id, text }))
       : [],
   };
@@ -92,13 +100,14 @@ const diffState = (before: RuleState, after: RuleState) => {
   const incognitoAutoMute = before.incognitoAutoMute !== after.incognitoAutoMute;
   const muteAll = before.muteAll !== after.muteAll;
   const drafts = !sameDrafts(before.drafts, after.drafts);
+  const scope: PolicyScope = rules || muteAll ? "all" : "incognito";
   return {
     rules,
     incognitoAutoMute,
     muteAll,
     drafts,
     changed: rules || incognitoAutoMute || muteAll || drafts,
-    scope: (rules || muteAll ? "all" : "incognito") as PolicyScope,
+    scope,
   };
 };
 
@@ -200,7 +209,7 @@ export const createRuleStorage = (
 
   const refresh = (value: unknown): Promise<void> =>
     serialize(async () => {
-      const announced = decode(value as RuleState | undefined);
+      const announced = decode(value);
       const current = requireState();
       if (announced.revision === current.revision && !diffState(current, announced).changed) {
         return;

@@ -1,45 +1,52 @@
 import assert from "node:assert/strict";
 
+import type { TabSnapshot } from "../extension/background/tab-controller.ts";
 import { createTabEvents } from "../extension/background/tab-events.ts";
 
 const EXTENSION_ID = "audion-test";
 const EVENTS = ["onCreated", "onActivated", "onUpdated", "onReplaced", "onRemoved"];
 
-type Fire = (...args: unknown[]) => unknown;
-
-interface FakeEvent {
-  addListener: (handler: Fire) => void;
-  fire: Fire;
-  listeners: () => number;
-}
-
-const event = (): FakeEvent => {
-  const handlers: Fire[] = [];
-  return {
-    addListener: (handler) => handlers.push(handler),
-    fire: (...args) => handlers.map((handler) => handler(...args)),
-    listeners: () => handlers.length,
-  };
-};
-
 const createHarness = () => {
   const calls: unknown[][] = [];
   const record =
     (name: string) =>
-    (...args: unknown[]): void => {
+    (...args: unknown[]): undefined => {
       calls.push([name, ...args]);
     };
-  const tabs = Object.fromEntries(EVENTS.map((name) => [name, event()])) as Record<string, FakeEvent>;
+  // Typed fakes with the exact listener signatures, so each one is a valid chrome event.
+  const event = <Args extends unknown[]>() => {
+    const handlers = new Set<(...args: Args) => void>();
+    return {
+      addListener: (handler: (...args: Args) => void): void => {
+        handlers.add(handler);
+      },
+      fire: (...args: Args): void => {
+        for (const handler of handlers) {
+          handler(...args);
+        }
+      },
+      listeners: (): number => handlers.size,
+    };
+  };
+  const tabs = {
+    onCreated: event<[TabSnapshot]>(),
+    onActivated: event<[{ tabId: number }]>(),
+    onUpdated:
+      event<[number, { url?: string; mutedInfo?: { muted?: boolean; extensionId?: string } }, TabSnapshot]>(),
+    onReplaced: event<[number, number]>(),
+    onRemoved: event<[number]>(),
+  };
 
   createTabEvents({
-    tabs: tabs as never,
+    tabs,
     extensionId: EXTENSION_ID,
     controller: {
       reconcileTab: record("reconcileTab"),
+      reconcileAll: record("reconcileAll"),
       ownershipChanged: record("ownershipChanged"),
       forgetTab: record("forgetTab"),
-    } as never,
-    audioIcon: { refresh: record("refresh"), forget: record("forget") } as never,
+    },
+    audioIcon: { refresh: record("refresh"), forget: record("forget") },
     shouldRemute: async () => true,
     reportFailure: () => assert.fail("Unexpected storage failure"),
   });

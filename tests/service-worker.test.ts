@@ -3,27 +3,13 @@ import { randomUUID } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
 
 import { createTabAudioIcon } from "../extension/background/tab-audio-icon.ts";
+import type { TabSnapshot } from "../extension/background/tab-controller.ts";
 import { RULE_STORAGE_KEY } from "../extension/storage/rule-storage.ts";
+import type { RuleState } from "../extension/storage/rule-storage.ts";
+import { fakeEvent } from "./helpers/events.ts";
 
 const iconUrl = (status: string): string =>
   new URL(`../extension/assets/icons/${status}-16.png`, import.meta.url).href;
-
-type Handler = (...args: unknown[]) => unknown;
-
-interface FakeEvent {
-  addListener: (handler: Handler) => void;
-  fire: (...args: unknown[]) => unknown[];
-  clear: () => void;
-}
-
-const event = (): FakeEvent => {
-  const listeners = new Set<Handler>();
-  return {
-    addListener: (handler) => listeners.add(handler),
-    fire: (...args) => Array.from(listeners, (handler) => handler(...args)),
-    clear: () => listeners.clear(),
-  };
-};
 
 // A distinct query suffix makes Node evaluate the service worker afresh, as a restart would.
 const instanceUrl = (instance: number): string =>
@@ -42,106 +28,190 @@ const waitFor = async (
   assert.ok(predicate(), message);
 };
 
-describe("popup saves", () => {
-  it("dispatches saves, restores rules", async () => {
-    const id = "audion-test";
-    const popupUrl = `chrome-extension://${id}/popup/popup.html`;
-    const normal = {
-      id: 1,
-      url: "https://quiet.test/episode",
-      mutedInfo: { muted: false } as { muted: boolean; reason?: string; extensionId?: string },
-    };
-    const privateTab = {
-      id: 2,
-      url: normal.url,
-      mutedInfo: { muted: false } as { muted: boolean; reason?: string; extensionId?: string },
-      incognito: true,
-    };
-    const records = new Map<number, typeof normal & { incognito?: boolean }>([
-      [1, normal],
-      [2, privateTab],
-    ]);
-    let disk: Record<string, { text: string } | undefined> = {};
-    let queryCount = 0;
-    let getCount = 0;
-    let updateCount = 0;
-    let pauseWrite: Promise<void> | undefined;
-    const runtime = {
-      id,
-      getURL: () => popupUrl,
-      onInstalled: event(),
-      onStartup: event(),
-      onMessage: event(),
-    };
-    const tabs = {
-      onCreated: event(),
-      onActivated: event(),
-      onUpdated: event(),
-      onReplaced: event(),
-      onRemoved: event(),
-      async query(): Promise<unknown[]> {
-        queryCount += 1;
-        return structuredClone([...records.values()]);
+interface PopupReply {
+  ok: boolean;
+  data: { state: Record<string, unknown>; tab: Record<string, unknown>; [key: string]: unknown };
+  error?: string;
+}
+
+const workerId = "audion-test";
+const popupUrl = `chrome-extension://${workerId}/popup/popup.html`;
+
+// Every test boots a fresh module instance, or Node would reuse the worker whose
+// listeners are bound to an earlier test's fakes.
+let instance = 0;
+
+const harness = () => {
+  const normal: TabSnapshot = {
+    id: 1,
+    url: "https://quiet.test/episode",
+    mutedInfo: { muted: false },
+  };
+  const privateTab: TabSnapshot = {
+    ...normal,
+    id: 2,
+    url: "https://quiet.test/private-episode",
+    incognito: true,
+  };
+  const records = new Map<number, TabSnapshot>([
+    [1, normal],
+    [2, privateTab],
+  ]);
+  const counts = { queries: 0, reads: 0, writes: 0 };
+  const icons = new Map<number, unknown>();
+  const titles = new Map<number, unknown>();
+  const disk: Record<string, unknown> = {};
+  const storedRules = (): Partial<RuleState> | undefined => {
+    const value = disk[RULE_STORAGE_KEY];
+    return typeof value === "object" && value !== null ? value : undefined;
+  };
+  let pauseWrite: Promise<void> | undefined;
+
+  const runtime = {
+    id: workerId,
+    getURL: () => popupUrl,
+    onInstalled: fakeEvent(),
+    onStartup: fakeEvent(),
+    onMessage: fakeEvent(),
+  };
+  const tabs = {
+    onCreated: fakeEvent(),
+    onActivated: fakeEvent(),
+    onUpdated: fakeEvent(),
+    onReplaced: fakeEvent(),
+    onRemoved: fakeEvent(),
+    async query(): Promise<TabSnapshot[]> {
+      counts.queries += 1;
+      return structuredClone([...records.values()]);
+    },
+    async get(tabId: number): Promise<TabSnapshot | undefined> {
+      counts.reads += 1;
+      return structuredClone(records.get(tabId));
+    },
+    async update(tabId: number, { muted }: { muted: boolean }): Promise<TabSnapshot> {
+      counts.writes += 1;
+      const tab = records.get(tabId);
+      if (!tab) {
+        throw new Error(`No tab with id: ${tabId}`);
+      }
+      tab.mutedInfo = { muted, reason: "extension", extensionId: workerId };
+      tabs.onUpdated.fire(tabId, { mutedInfo: tab.mutedInfo }, tab);
+      return structuredClone(tab);
+    },
+  };
+  const action = {
+    async setIcon({ tabId, path }: { tabId: number; path: Record<string, unknown> }) {
+      icons.set(tabId, path[16]);
+    },
+    async setTitle({ tabId, title }: { tabId: number; title: string }) {
+      titles.set(tabId, title);
+    },
+  };
+  const storage = {
+    onChanged: fakeEvent(),
+    local: {
+      async get() {
+        return structuredClone(disk);
       },
-      async get(tabId: number) {
-        getCount++;
-        return structuredClone(records.get(tabId));
+      async set(value: Record<string, unknown>) {
+        if (pauseWrite) {
+          const pause = pauseWrite;
+          pauseWrite = undefined;
+          await pause;
+        }
+        Object.assign(disk, structuredClone(value));
+        storage.onChanged.fire({ [RULE_STORAGE_KEY]: { newValue: disk[RULE_STORAGE_KEY] } }, "local");
       },
-      async update(tabId: number, { muted }: { muted: boolean }) {
-        updateCount++;
-        const tab = records.get(tabId) as typeof normal;
-        tab.mutedInfo = { muted, reason: "extension", extensionId: id };
-        tabs.onUpdated.fire(tabId, { mutedInfo: tab.mutedInfo }, tab);
-        return structuredClone(tab);
-      },
-    };
-    const icons = new Map<number, unknown>();
-    const titles = new Map<number, unknown>();
-    const action = {
-      async setIcon({ tabId, path }: { tabId: number; path: Record<string, unknown> }) {
-        icons.set(tabId, path[16]);
-      },
-      async setTitle({ tabId, title }: { tabId: number; title: string }) {
-        titles.set(tabId, title);
-      },
-    };
-    const storage = {
-      onChanged: event(),
-      local: {
-        async get() {
-          return structuredClone(disk);
-        },
-        async set(value: Record<string, unknown>) {
-          if (pauseWrite) {
-            const pause = pauseWrite;
-            pauseWrite = undefined;
-            await pause;
-          }
-          disk = structuredClone(value) as typeof disk;
-          storage.onChanged.fire({ [RULE_STORAGE_KEY]: { newValue: disk[RULE_STORAGE_KEY] } }, "local");
-        },
-      },
-    };
-    (globalThis as Record<string, unknown>).chrome = {
+    },
+  };
+
+  const browserEvents = [
+    runtime.onMessage,
+    runtime.onInstalled,
+    runtime.onStartup,
+    tabs.onCreated,
+    tabs.onActivated,
+    tabs.onUpdated,
+    tabs.onReplaced,
+    tabs.onRemoved,
+    storage.onChanged,
+  ];
+  const popup = (message: Record<string, unknown>): Promise<PopupReply> =>
+    new Promise((resolve) => {
+      assert.deepEqual(runtime.onMessage.fire(message, { id: workerId, url: popupUrl }, resolve), [true]);
+    });
+  const boot = async (state?: Partial<RuleState>): Promise<void> => {
+    if (state) {
+      disk[RULE_STORAGE_KEY] = {
+        revision: 0,
+        text: "",
+        incognitoAutoMute: true,
+        muteAll: false,
+        drafts: [],
+        ...state,
+      };
+    }
+    instance += 1;
+    await import(instanceUrl(instance));
+  };
+  const restart = async (): Promise<void> => {
+    for (const browserEvent of browserEvents) {
+      browserEvent.clear();
+    }
+    await boot();
+  };
+  const open = (tab: TabSnapshot): void => {
+    if (tab.id === undefined) {
+      throw new Error("An opened tab needs an ID.");
+    }
+    records.set(tab.id, tab);
+    tabs.onCreated.fire(tab);
+  };
+  const pauseNextWrite = (): (() => void) => {
+    const write = Promise.withResolvers<void>();
+    pauseWrite = write.promise;
+    return write.resolve;
+  };
+
+  Object.assign(globalThis, {
+    chrome: {
       action,
       runtime,
       tabs,
       storage,
       extension: { isAllowedIncognitoAccess: async () => true },
-    };
+    },
+  });
 
-    const popup = (message: Record<string, unknown>) =>
-      new Promise<{
-        ok: boolean;
-        data: { state: Record<string, unknown>; tab: Record<string, unknown>; [key: string]: unknown };
-        error?: string;
-      }>((resolve) => {
-        assert.deepEqual(runtime.onMessage.fire(message, { id, url: popupUrl }, resolve), [true]);
-      });
+  return {
+    normal,
+    privateTab,
+    records,
+    counts,
+    icons,
+    titles,
+    runtime,
+    tabs,
+    popup,
+    boot,
+    restart,
+    open,
+    readRules: () => storedRules()?.text,
+    pauseNextWrite,
+  };
+};
 
-    await import(instanceUrl(1));
+afterEach(() => {
+  delete (globalThis as Record<string, unknown>).chrome;
+});
+
+describe("service worker startup", () => {
+  it("answers only the popup and applies private-window defaults", async () => {
+    const { normal, privateTab, runtime, tabs, titles, icons, popup, boot } = harness();
+
+    await boot();
     assert.deepEqual(
-      runtime.onMessage.fire({ type: "inspect" }, { id, url: "https://unrelated.test/" }, () => {
+      runtime.onMessage.fire({ type: "inspect" }, { id: workerId, url: "https://unrelated.test/" }, () => {
         assert.fail("A different page received an extension response");
       }),
       [false]
@@ -150,36 +220,50 @@ describe("popup saves", () => {
     assert.ok(initial.privateAccess);
     assert.equal(initial.state.incognitoAutoMute, true);
     assert.equal(initial.state.muteAll, false);
+
     runtime.onStartup.fire();
-    await waitFor(() => privateTab.mutedInfo.muted);
-    assert.equal(normal.mutedInfo.muted, false);
+    await waitFor(() => privateTab.mutedInfo?.muted === true);
+    assert.equal(normal.mutedInfo?.muted, false);
     tabs.onActivated.fire({ tabId: 1 });
     await waitFor(() => titles.get(1) === "Audion — Unmuted");
     assert.equal(icons.get(1), iconUrl("unmuted"));
+  });
 
-    const newPrivateTab = {
-      id: 4,
-      incognito: true,
-      mutedInfo: { muted: false },
-    };
-    const newWindowTab = {
+  it("rejects an inspect for a non-numeric tab ID", async () => {
+    const { popup, boot } = harness();
+
+    await boot();
+    const reply = await popup({ type: "inspect", tabId: "1" });
+    assert.equal(reply.ok, false);
+  });
+});
+
+describe("tabs created in private windows", () => {
+  it("mutes them and re-mutes a manual unmute", async () => {
+    const { tabs, open, boot } = harness();
+    const newPrivateTab: TabSnapshot = { id: 4, incognito: true, mutedInfo: { muted: false } };
+    const newWindowTab: TabSnapshot = {
       id: 5,
-      windowId: 3,
       incognito: true,
       url: "chrome://newtab/",
       mutedInfo: { muted: false },
     };
-    for (const tab of [newPrivateTab, newWindowTab]) {
-      records.set(tab.id, tab as never);
-      tabs.onCreated.fire(tab);
-    }
-    await waitFor(() => newPrivateTab.mutedInfo.muted && newWindowTab.mutedInfo.muted);
-    newPrivateTab.mutedInfo = { muted: false, reason: "user" } as never;
-    tabs.onUpdated.fire(4, { mutedInfo: newPrivateTab.mutedInfo }, newPrivateTab);
-    await waitFor(() => newPrivateTab.mutedInfo.muted);
 
-    const write = Promise.withResolvers<void>();
-    pauseWrite = write.promise;
+    await boot();
+    for (const tab of [newPrivateTab, newWindowTab]) {
+      open(tab);
+    }
+    await waitFor(() => newPrivateTab.mutedInfo?.muted === true && newWindowTab.mutedInfo?.muted === true);
+
+    newPrivateTab.mutedInfo = { muted: false, reason: "user" };
+    tabs.onUpdated.fire(4, { mutedInfo: newPrivateTab.mutedInfo }, newPrivateTab);
+    await waitFor(() => newPrivateTab.mutedInfo?.muted === true);
+  });
+});
+
+describe("staged rule edits", () => {
+  it("queues keystrokes behind one write and applies them once", async () => {
+    const { normal, privateTab, icons, popup, boot, readRules, pauseNextWrite } = harness();
     const editorId = randomUUID();
     const makeEdit = (sequence: number, base: string, text: string) => ({
       type: "stage-edit",
@@ -189,17 +273,21 @@ describe("popup saves", () => {
       fallbackBase: "",
       text,
     });
+
+    await boot();
+    const release = pauseNextWrite();
     void popup(makeEdit(1, "", "quiet"));
     void popup(makeEdit(2, "quiet", "quiet.test"));
     void popup(makeEdit(3, "quiet.test", "quiet.test\n# keep"));
     void popup({ type: "apply-staged-edit", editorId });
-    assert.equal(disk[RULE_STORAGE_KEY], undefined);
-    write.resolve();
+    assert.equal(readRules(), undefined);
+
+    release();
     await waitFor(
       () =>
-        disk[RULE_STORAGE_KEY]?.text === "quiet.test\n# keep" &&
-        normal.mutedInfo.muted &&
-        privateTab.mutedInfo.muted
+        readRules() === "quiet.test\n# keep" &&
+        normal.mutedInfo?.muted === true &&
+        privateTab.mutedInfo?.muted === true
     );
     await waitFor(() => [1, 2].every((tabId) => icons.get(tabId) === iconUrl("muted")));
 
@@ -210,72 +298,112 @@ describe("popup saves", () => {
     assert.equal(inspected.tab.hostname, true);
     assert.equal(inspected.tab.url, false);
     assert.equal(inspected.tab.muted, true);
+  });
+});
 
-    assert.equal(queryCount, 3, "New tabs reconcile individually and staged keystrokes apply once");
-    for (let attempt = 0; attempt < 2; attempt++) {
+describe("restoring a mute", () => {
+  it("re-mutes a manual unmute without scanning other tabs", async () => {
+    const { normal, counts, runtime, tabs, boot } = harness();
+
+    await boot({ text: "quiet.test" });
+    runtime.onStartup.fire();
+    await waitFor(() => normal.mutedInfo?.muted === true);
+    const { queries } = counts;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       normal.mutedInfo = { muted: false, reason: "user" };
       tabs.onUpdated.fire(1, { mutedInfo: normal.mutedInfo }, normal);
-      await waitFor(() => normal.mutedInfo.muted, "A domain rule restores the mute after each unmute");
+      // oxlint-disable-next-line no-await-in-loop -- each attempt asserts the previous restore
+      await waitFor(
+        () => normal.mutedInfo?.muted === true,
+        "A domain rule restores the mute after each unmute"
+      );
     }
-    assert.equal(queryCount, 3, "Restoring the mute never scans other tabs");
-    const setAutoMute = (enabled: boolean) => popup({ type: "set-incognito-auto-mute", enabled });
-    assert.equal((await setAutoMute(false)).data.state.incognitoAutoMute, false);
-    await waitFor(() => !newPrivateTab.mutedInfo.muted && !newWindowTab.mutedInfo.muted);
-    assert.ok(privateTab.mutedInfo.muted, "A matching rule still applies");
-    assert.equal(normal.mutedInfo.muted, true, "The domain rule still applies in normal windows");
-    assert.equal((await setAutoMute(true)).data.state.incognitoAutoMute, true);
-    await waitFor(() => newPrivateTab.mutedInfo.muted && newWindowTab.mutedInfo.muted);
-    assert.equal((await setAutoMute(false)).data.state.incognitoAutoMute, false);
-    await waitFor(() => !newPrivateTab.mutedInfo.muted && !newWindowTab.mutedInfo.muted);
+    assert.equal(counts.queries, queries, "Restoring the mute never scans other tabs");
+  });
+});
 
-    const setMuteAll = (enabled: unknown) => popup({ type: "set-mute-all", enabled });
+describe("preferences", () => {
+  it("toggles private-window muting and Mute All Tabs", async () => {
+    const { normal, privateTab, records, tabs, open, popup, boot } = harness();
+    const newPrivateTab: TabSnapshot = { id: 4, incognito: true, mutedInfo: { muted: false } };
+    const newWindowTab: TabSnapshot = {
+      id: 5,
+      incognito: true,
+      url: "chrome://newtab/",
+      mutedInfo: { muted: false },
+    };
+
+    await boot();
+    for (const tab of [newPrivateTab, newWindowTab]) {
+      open(tab);
+    }
+    const editorId = randomUUID();
+    await popup({
+      type: "stage-edit",
+      editorId,
+      sequence: 1,
+      base: "",
+      fallbackBase: "",
+      text: "quiet.test",
+    });
+    await popup({ type: "apply-staged-edit", editorId });
+    await waitFor(() => normal.mutedInfo?.muted === true && privateTab.mutedInfo?.muted === true);
+
+    const setAutoMute = (enabled: boolean): Promise<PopupReply> =>
+      popup({ type: "set-incognito-auto-mute", enabled });
+    assert.equal((await setAutoMute(false)).data.state.incognitoAutoMute, false);
+    await waitFor(() => newPrivateTab.mutedInfo?.muted !== true && newWindowTab.mutedInfo?.muted !== true);
+    assert.equal(privateTab.mutedInfo?.muted, true, "A matching rule still applies");
+    assert.equal(normal.mutedInfo?.muted, true, "The domain rule still applies in normal windows");
+    assert.equal((await setAutoMute(true)).data.state.incognitoAutoMute, true);
+    await waitFor(() => newPrivateTab.mutedInfo?.muted === true && newWindowTab.mutedInfo?.muted === true);
+
+    const setMuteAll = (enabled: unknown): Promise<PopupReply> => popup({ type: "set-mute-all", enabled });
     assert.equal((await setMuteAll("yes")).ok, false, "A non-boolean preference is rejected");
     assert.equal((await setMuteAll(true)).data.state.muteAll, true);
-    await waitFor(() => [1, 2, 4, 5].every((tabId) => records.get(tabId)?.mutedInfo?.muted));
+    await waitFor(() => [...records.values()].every((tab) => tab.mutedInfo?.muted === true));
     normal.mutedInfo = { muted: false, reason: "user" };
     tabs.onUpdated.fire(1, { mutedInfo: normal.mutedInfo }, normal);
     await waitFor(
-      () => normal.mutedInfo.muted,
+      () => normal.mutedInfo?.muted === true,
       "Mute All Tabs re-mutes a manual unmute outside private windows"
     );
     assert.equal((await setMuteAll(false)).data.state.muteAll, false);
-    await waitFor(
-      () =>
-        !newPrivateTab.mutedInfo.muted &&
-        !newWindowTab.mutedInfo.muted &&
-        privateTab.mutedInfo.muted &&
-        normal.mutedInfo.muted,
-      "Turning Mute All Tabs off restores rule-based behavior"
-    );
+  });
+});
 
-    for (const browserEvent of [
-      runtime.onMessage,
-      runtime.onInstalled,
-      runtime.onStartup,
-      tabs.onCreated,
-      tabs.onActivated,
-      tabs.onUpdated,
-      tabs.onReplaced,
-      tabs.onRemoved,
-      storage.onChanged,
-    ]) {
-      browserEvent.clear();
-    }
-    await import(instanceUrl(2));
+describe("restart", () => {
+  it("keeps the saved preferences and reconciles navigation per tab", async () => {
+    const { normal, counts, tabs, popup, boot, restart } = harness();
+
+    await boot({ text: "quiet.test" });
+    await popup({ type: "set-incognito-auto-mute", enabled: false });
+    await popup({ type: "set-mute-all", enabled: false });
+
+    await restart();
     const restarted = (await popup({ type: "inspect", tabId: 2 })).data.state;
     assert.equal(restarted.incognitoAutoMute, false);
     assert.equal(restarted.muteAll, false);
 
-    normal.mutedInfo = { muted: true, reason: "extension", extensionId: id };
-    const queriesBeforeNavigation = queryCount;
+    normal.mutedInfo = { muted: true, reason: "extension", extensionId: workerId };
+    const { queries } = counts;
     normal.url = "https://unmatched.test/";
     tabs.onUpdated.fire(1, { url: normal.url });
-    await waitFor(() => normal.mutedInfo.muted === false);
+    await waitFor(() => normal.mutedInfo?.muted === false);
     normal.url = "https://quiet.test/new";
     tabs.onUpdated.fire(1, { url: normal.url });
-    await waitFor(() => normal.mutedInfo.muted);
-    assert.equal(queryCount, queriesBeforeNavigation, "Individual navigation should never query all tabs");
+    await waitFor(() => normal.mutedInfo?.muted === true);
+    assert.equal(counts.queries, queries, "Individual navigation should never query all tabs");
+  });
+});
 
+describe("rule membership from the popup", () => {
+  it("removes a hostname rule and clears the mutes it caused", async () => {
+    const { normal, privateTab, titles, popup, boot, runtime } = harness();
+
+    await boot({ text: "quiet.test", incognitoAutoMute: false });
+    runtime.onStartup.fire();
+    await waitFor(() => normal.mutedInfo?.muted === true && privateTab.mutedInfo?.muted === true);
     const removed = await popup({
       type: "set-membership",
       kind: "hostname",
@@ -283,36 +411,15 @@ describe("popup saves", () => {
       tabId: 1,
       page: normal.url,
     });
-    assert.equal(removed.data.state.text, "# keep");
-    await waitFor(
-      () =>
-        !normal.mutedInfo.muted &&
-        !privateTab.mutedInfo.muted &&
-        [1, 2].every((tabId) => titles.get(tabId) === "Audion — Unmuted")
-    );
+    assert.equal(removed.data.state.text, "");
+    await waitFor(() => normal.mutedInfo?.muted !== true && privateTab.mutedInfo?.muted !== true);
+    await waitFor(() => [1, 2].every((tabId) => titles.get(tabId) === "Audion — Unmuted"));
+  });
 
-    normal.mutedInfo = { muted: true, reason: "user" };
-    tabs.onUpdated.fire(1, { mutedInfo: normal.mutedInfo });
-    await waitFor(() => titles.get(1) === "Audion — Muted" && icons.get(2) === iconUrl("unmuted"));
-    assert.equal(icons.get(1), iconUrl("muted"));
+  it("keeps an exact URL muted while a domain path stays unmuted", async () => {
+    const { normal, privateTab, counts, tabs, popup, boot } = harness();
 
-    const newTab = { id: 3, active: true } as {
-      id: number;
-      active: boolean;
-      url?: string;
-      mutedInfo?: { muted: boolean };
-    };
-    records.set(3, newTab as never);
-    tabs.onCreated.fire(newTab);
-    tabs.onActivated.fire({ tabId: 3 });
-    await setImmediate();
-    assert.equal(icons.has(3), false);
-    newTab.url = "https://new.test/";
-    newTab.mutedInfo = { muted: false };
-    tabs.onUpdated.fire(3, { url: newTab.url }, newTab);
-    await waitFor(() => titles.get(3) === "Audion — Unmuted");
-    assert.equal(icons.get(3), iconUrl("unmuted"));
-
+    await boot({ incognitoAutoMute: false });
     await popup({
       type: "set-membership",
       kind: "url",
@@ -320,34 +427,47 @@ describe("popup saves", () => {
       tabId: 2,
       page: privateTab.url,
     });
-    await waitFor(() => privateTab.mutedInfo.muted);
+    await waitFor(() => privateTab.mutedInfo?.muted === true);
     await setImmediate();
-    const before = {
-      reads: getCount,
-      writes: updateCount,
-      queries: queryCount,
-    };
-    const unmute = (tab: typeof normal): void => {
+    const before = { ...counts };
+    const unmute = (tab: TabSnapshot): void => {
       tab.mutedInfo = { muted: false, reason: "user" };
       tabs.onUpdated.fire(tab.id, { mutedInfo: tab.mutedInfo }, structuredClone(tab));
     };
+
     unmute(normal);
     await setImmediate();
-    assert.equal(normal.mutedInfo.muted, false, "A different path on the same domain stays unmuted");
-    assert.equal(getCount, before.reads);
+    assert.equal(normal.mutedInfo?.muted, false, "A different path on the same domain stays unmuted");
+    assert.equal(counts.reads, before.reads);
     unmute(privateTab);
     await setImmediate();
-    assert.equal(privateTab.mutedInfo.muted, true, "An exact URL stays muted with both preferences off");
-    assert.equal(getCount, before.reads + 1);
-    assert.equal(updateCount, before.writes + 1);
-    assert.equal(queryCount, before.queries);
-
-    delete (globalThis as Record<string, unknown>).chrome;
+    assert.equal(privateTab.mutedInfo?.muted, true, "An exact URL stays muted with both preferences off");
+    assert.equal(counts.reads, before.reads + 1);
+    assert.equal(counts.writes, before.writes + 1);
+    assert.equal(counts.queries, before.queries);
   });
 });
 
-describe("delayed toolbar write", () => {
-  it("cannot overwrite a newer mute state", async () => {
+describe("toolbar icon", () => {
+  it("waits for a tab to have a URL before showing its state", async () => {
+    const { records, icons, titles, tabs, boot } = harness();
+    const newTab: TabSnapshot = { id: 3, active: true };
+
+    await boot();
+    records.set(3, newTab);
+    tabs.onCreated.fire(newTab);
+    tabs.onActivated.fire({ tabId: 3 });
+    await setImmediate();
+    assert.equal(icons.has(3), false);
+
+    newTab.url = "https://new.test/";
+    newTab.mutedInfo = { muted: false };
+    tabs.onUpdated.fire(3, { url: newTab.url }, newTab);
+    await waitFor(() => titles.get(3) === "Audion — Unmuted");
+    assert.equal(icons.get(3), iconUrl("unmuted"));
+  });
+
+  it("does not overwrite a newer mute state with a delayed write", async () => {
     const firstWrite = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const paths: unknown[] = [];

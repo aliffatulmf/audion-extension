@@ -3,9 +3,16 @@ import { resolve } from "node:path";
 
 const PACKAGE = resolve(import.meta.dirname, "..", "package.json");
 
-interface PackageJson {
-  version: string;
-}
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export const readPackageJson = async (): Promise<Record<string, unknown>> => {
+  const value: unknown = JSON.parse(await readFile(PACKAGE, "utf-8"));
+  if (!isRecord(value)) {
+    throw new Error(`package.json must contain a JSON object: ${PACKAGE}`);
+  }
+  return value;
+};
 
 export interface ExtensionManifest {
   manifest_version: number;
@@ -50,6 +57,9 @@ const template = (version: string): ExtensionManifest => ({
 });
 
 export const generateManifest = async (): Promise<ExtensionManifest> => {
-  const pkg = JSON.parse(await readFile(PACKAGE, "utf-8")) as PackageJson;
-  return template(pkg.version);
+  const { version } = await readPackageJson();
+  if (typeof version !== "string") {
+    throw new TypeError(`package.json needs a string version: ${PACKAGE}`);
+  }
+  return template(version);
 };

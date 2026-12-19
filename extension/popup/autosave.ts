@@ -23,9 +23,23 @@ export interface ApplyStagedEditResponse {
   conflict?: boolean;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const isApplyStagedEditResponse = (value: unknown): value is ApplyStagedEditResponse =>
+  isRecord(value) &&
+  typeof value.applied === "boolean" &&
+  isRecord(value.state) &&
+  (value.conflict === undefined || typeof value.conflict === "boolean");
+
 export interface StatusOptions {
   error?: boolean;
   retry?: boolean;
+}
+
+export interface AutosaveView {
+  readonly active: number;
+  readonly localTextWins: boolean;
 }
 
 export interface AppliedMeta {
@@ -97,12 +111,12 @@ export const createAutosave = ({
 
   const run = <T>(operation: () => Promise<T>): Promise<T> => {
     active += 1;
-    onRender();
+    onRender(autosave);
     const result = chain.then(operation);
     chain = result.then(noop).catch(noop);
     return result.finally(() => {
       active -= 1;
-      onRender();
+      onRender(autosave);
     });
   };
 
@@ -124,14 +138,14 @@ export const createAutosave = ({
     applying = true;
     applyingFailed = false;
     onStatus("Saving…");
-    onRender();
+    onRender(autosave);
 
     try {
-      const result = (await send({
+      const result = await send({
         type: "apply-staged-edit",
         editorId,
-      })) as ApplyStagedEditResponse;
-      if (!result.applied) {
+      });
+      if (!isApplyStagedEditResponse(result) || !result.applied) {
         throw new Error("Staged edit missing.");
       }
 
@@ -224,7 +238,7 @@ export const createAutosave = ({
     }
   };
 
-  return {
+  const autosave: Autosave = {
     save({ base, text }) {
       const edit: PendingEdit = {
         editorId: editor.id,
@@ -238,7 +252,7 @@ export const createAutosave = ({
       if (isDeferred()) {
         onStatus(LEAVE_TO_SAVE);
       }
-      onRender();
+      onRender(autosave);
       return stage(edit);
     },
     flush,
@@ -259,4 +273,5 @@ export const createAutosave = ({
       return localTextWins;
     },
   };
+  return autosave;
 };

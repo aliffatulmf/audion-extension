@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { basename, join, relative, resolve, sep } from "node:path";
 
+import { runIfMain } from "./cli.ts";
 import { parseCrx, readZipEntries, verifyCrx } from "./compile.ts";
 
 const root = resolve(import.meta.dirname, "..");
@@ -101,11 +102,4 @@ const main = async (): Promise<void> => {
   console.log("\nAll checks passed.");
 };
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
-  try {
-    await main();
-  } catch (error) {
-    console.error((error as Error).message);
-    process.exitCode = 1;
-  }
-}
+await runIfMain(import.meta.filename, main);

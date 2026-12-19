@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join, relative, resolve, sep } from "node:path";
 
 import {
@@ -12,27 +11,12 @@ import {
   verifyCrx,
   versionedKeyPath,
 } from "../scripts/compile.ts";
+import type { BuildOptions, BuildSummary } from "../scripts/compile.ts";
 import { emitExtension } from "../scripts/emit.ts";
+import { withWorkspace } from "./helpers/workspace.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const sources = resolve(root, "extension");
-
-interface BuildOptions {
-  extensionDir: string;
-  keyPath?: string;
-  outDir: string;
-  verify?: boolean;
-}
-type BuildSummary = Awaited<ReturnType<typeof buildCrx>>;
-
-const withWorkspace = async <T>(run: (directory: string) => Promise<T>): Promise<T> => {
-  const directory = await mkdtemp(join(tmpdir(), "audion-crx-"));
-  try {
-    return await run(directory);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-};
 
 const unpackedExtension = async (directory: string): Promise<string> => {
   const output = join(directory, "unpacked");
@@ -53,14 +37,14 @@ const sourceFiles = async (extension: string): Promise<string[]> => {
 
 describe("crx packaging", () => {
   it("signs an archive matching the extension", async () => {
-    await withWorkspace(async (directory) => {
+    await withWorkspace("audion-crx-", async (directory) => {
       const extension = await unpackedExtension(directory);
       const summary: BuildSummary = await buildCrx({
         extensionDir: extension,
         keyPath: join(directory, "key.pem"),
         outDir: join(directory, "dist"),
         verify: false,
-      } as BuildOptions);
+      });
 
       const archive = await readFile(summary.output);
       const { payload } = parseCrx(archive);
@@ -76,7 +60,7 @@ describe("crx packaging", () => {
   });
 
   it("reuses the versioned key across builds", async () => {
-    await withWorkspace(async (directory) => {
+    await withWorkspace("audion-crx-", async (directory) => {
       const extension = await unpackedExtension(directory);
       const options: BuildOptions = {
         extensionDir: extension,
@@ -96,7 +80,7 @@ describe("crx packaging", () => {
   });
 
   it("packs the manifest verbatim", async () => {
-    await withWorkspace(async (directory) => {
+    await withWorkspace("audion-crx-", async (directory) => {
       const extension = await unpackedExtension(directory);
       const summary = await buildCrx({
         extensionDir: extension,
@@ -115,7 +99,7 @@ describe("crx packaging", () => {
   });
 
   it("packs identically with a pinned timestamp", async () => {
-    await withWorkspace(async (directory) => {
+    await withWorkspace("audion-crx-", async (directory) => {
       process.env.SOURCE_DATE_EPOCH = "1700000000";
       try {
         const extension = await unpackedExtension(directory);
@@ -138,7 +122,7 @@ describe("crx packaging", () => {
   });
 
   it("rejects a tampered archive", async () => {
-    await withWorkspace(async (directory) => {
+    await withWorkspace("audion-crx-", async (directory) => {
       const extension = await unpackedExtension(directory);
       const summary = await buildCrx({
         extensionDir: extension,
@@ -154,7 +138,7 @@ describe("crx packaging", () => {
   });
 
   it("cleans the output directory but keeps the signing key", async () => {
-    await withWorkspace(async (directory) => {
+    await withWorkspace("audion-crx-", async (directory) => {
       const extension = await unpackedExtension(directory);
       const options: BuildOptions = {
         extensionDir: extension,
@@ -174,7 +158,7 @@ describe("crx packaging", () => {
   it("writes nothing outside the output directory", async () => {
     const stray = resolve(root, "extension.crx");
     assert.equal(existsSync(stray), false, `remove the stray ${stray} before running the tests`);
-    await withWorkspace(async (directory) => {
+    await withWorkspace("audion-crx-", async (directory) => {
       const extension = await unpackedExtension(directory);
       await buildCrx({
         extensionDir: extension,
@@ -187,7 +171,7 @@ describe("crx packaging", () => {
   });
 
   it("skips artifacts nested inside the packed directory", async () => {
-    await withWorkspace(async (directory) => {
+    await withWorkspace("audion-crx-", async (directory) => {
       const outDir = join(directory, "crx");
       const options: BuildOptions = {
         extensionDir: directory,

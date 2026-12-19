@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { API, ModuleKind, ScriptTarget } from "typescript/sync";
 
+import { runIfMain } from "./cli.ts";
 import { generateManifest } from "./manifest.ts";
 
 const api = new API();
@@ -54,7 +55,11 @@ const clean = async (output: string): Promise<void> => {
   try {
     entries = await readdir(output);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    const code =
+      typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
+        ? error.code
+        : undefined;
+    if (code === "ENOENT") {
       return;
     }
     throw error;
@@ -102,6 +107,4 @@ const main = async (): Promise<void> => {
   console.log(`Emitted ${count} files to ${relative(root, defaultOutput).split(sep).join("/")}`);
 };
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
-  await main();
-}
+await runIfMain(import.meta.filename, main);

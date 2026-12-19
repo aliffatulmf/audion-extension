@@ -57,14 +57,16 @@ const fixture = (count: number) => {
     lines.push(`/^https?:\\/\\/late\\.test\\/podcast\\/episode-\\d+-r${index}\\.mp3$/i`);
   }
 
+  const urls: Record<string, URL | null> = {
+    early: parseWebUrl("https://early.example/"),
+    "late-regex": parseWebUrl(`https://late.test/podcast/episode-42-r${regexCount - 1}.mp3`),
+    "no-match": parseWebUrl("https://unmatched.test/clip"),
+  };
+
   return {
     count,
     text: lines.join("\n"),
-    urls: {
-      early: parseWebUrl("https://early.example/"),
-      "late-regex": parseWebUrl(`https://late.test/podcast/episode-42-r${regexCount - 1}.mp3`),
-      "no-match": parseWebUrl("https://unmatched.test/clip"),
-    } as Record<string, URL | null>,
+    urls,
   };
 };
 
@@ -114,8 +116,11 @@ describe("performance", function () {
         console.log(`${count} rules: ${ms.toFixed(6)} ms`);
       }
 
-      const smallest = perSize[0] as { count: number; ms: number };
-      const largest = perSize.at(-1) as { count: number; ms: number };
+      const smallest = perSize.at(0);
+      const largest = perSize.at(-1);
+      if (!smallest || !largest) {
+        throw new Error("The fixture list is empty.");
+      }
       const normalizedGrowth = largest.ms / largest.count / (smallest.ms / smallest.count);
       assert.ok(
         normalizedGrowth <= MAX_NORMALIZED_GROWTH,

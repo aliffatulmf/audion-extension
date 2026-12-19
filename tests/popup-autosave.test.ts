@@ -41,7 +41,13 @@ const fixture = ({ deferred = false, fail = () => false }: FixtureOptions = {}) 
         if (control.gate) {
           await control.gate.promise;
         }
-        const state = { revision: 1, text: "stored" } as RuleState;
+        const state: RuleState = {
+          revision: 1,
+          text: "stored",
+          incognitoAutoMute: false,
+          muteAll: false,
+          drafts: [],
+        };
         if (control.lost) {
           return { applied: false, state };
         }

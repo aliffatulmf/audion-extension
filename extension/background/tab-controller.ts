@@ -23,6 +23,14 @@ export interface MutePolicy {
   muteAll: boolean;
 }
 
+export interface MuteOptions {
+  tab: TabSnapshot;
+  rules: CompiledRules;
+  extensionId: string;
+  incognitoAutoMute?: boolean;
+  muteAll?: boolean;
+}
+
 export interface TabApi {
   get: (tabId: number) => Promise<TabSnapshot>;
   update: (tabId: number, properties: { muted: boolean }) => Promise<TabSnapshot | undefined>;
@@ -58,13 +66,13 @@ const closedTab = (error: unknown): boolean => {
   );
 };
 
-export const desiredMute = (
-  tab: TabSnapshot,
-  rules: CompiledRules,
-  extensionId: string,
+export const desiredMute = ({
+  tab,
+  rules,
+  extensionId,
   incognitoAutoMute = false,
-  muteAll = false
-): boolean | undefined => {
+  muteAll = false,
+}: MuteOptions): boolean | undefined => {
   const { mutedInfo } = tab;
   if (typeof mutedInfo?.muted !== "boolean") {
     return;
@@ -93,7 +101,13 @@ export const createTabController = (
   const pending = new Map<number, ReconcileJob>();
 
   const wanted = (tab: TabSnapshot, policy: MutePolicy): boolean | undefined =>
-    desiredMute(tab, policy.rules, extensionId, policy.incognitoAutoMute, policy.muteAll);
+    desiredMute({
+      tab,
+      rules: policy.rules,
+      extensionId,
+      incognitoAutoMute: policy.incognitoAutoMute,
+      muteAll: policy.muteAll,
+    });
 
   const readTab = async (tabId: number, job: ReconcileJob): Promise<TabSnapshot | undefined> => {
     try {

@@ -4,13 +4,12 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import { TAB_ICON_SIZES } from "../extension/background/tab-audio-icon.ts";
-import { generateManifest } from "./manifest.ts";
+import { generateManifest, readPackageJson } from "./manifest.ts";
 import type { ExtensionManifest } from "./manifest.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const extension = resolve(root, "extension");
 
-const PACKAGE_MANIFEST = resolve(root, "package.json");
 const CHECKED_DIRECTORIES = [extension, resolve(root, "scripts"), resolve(root, "tests")];
 
 const UNSUPPORTED_MANIFEST_FIELDS = [
@@ -24,16 +23,18 @@ const UNSUPPORTED_MANIFEST_FIELDS = [
 
 const LABEL_ATTRIBUTES = ["aria-describedby", "aria-labelledby"];
 
-interface PackageJson {
-  dependencies?: Record<string, string>;
-}
-
-const readJson = async <T>(path: string): Promise<T> => JSON.parse(await readFile(path, "utf-8")) as T;
-
 const extensionRelativeName = (path: string): string => relative(extension, path).split(sep).join("/");
 
-const assertShipsWithoutRuntimeDependencies = (pkg: PackageJson): void => {
-  assert.deepEqual(pkg.dependencies ?? {}, {}, "The extension must ship without runtime dependencies");
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const assertShipsWithoutRuntimeDependencies = (pkg: Record<string, unknown>): void => {
+  const { dependencies } = pkg;
+  assert.deepEqual(
+    isRecord(dependencies) ? dependencies : {},
+    {},
+    "The extension must ship without runtime dependencies"
+  );
 };
 
 const assertManifestIsMinimal = (manifest: ExtensionManifest): void => {
@@ -155,7 +156,7 @@ const assertTypeScriptSyntax = async (): Promise<void> => {
   }
 };
 
-const pkg = await readJson<PackageJson>(PACKAGE_MANIFEST);
+const pkg = await readPackageJson();
 const manifest = await generateManifest();
 
 assertShipsWithoutRuntimeDependencies(pkg);
