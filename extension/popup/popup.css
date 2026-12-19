@@ -82,9 +82,11 @@
   --unmuted-state-soft: color-mix(in srgb, var(--teal) 10%, var(--paper));
   --warning: color-mix(in srgb, var(--flare) 55%, var(--ink));
   --warning-soft: color-mix(in srgb, var(--flare) 9%, var(--paper));
-  --switch-off: color-mix(in srgb, var(--ink) 22%, var(--paper));
+  /* The off track stays dark enough for the paper label; a pale track would
+     leave the On/Off word at about 1.6:1 contrast. */
+  --switch-off: color-mix(in srgb, var(--ink) 68%, var(--paper));
   --switch-on: var(--teal);
-  --switch-thumb: var(--paper);
+  --switch-knob: var(--paper);
   --switch-label: var(--paper);
   --focus: var(--teal);
   --backdrop: rgb(10 9 12 / 32%);
@@ -119,9 +121,9 @@
     --unmuted-state-soft: color-mix(in srgb, var(--teal) 20%, var(--ink));
     --warning: color-mix(in srgb, var(--flare) 62%, var(--paper));
     --warning-soft: color-mix(in srgb, var(--flare) 12%, var(--ink));
-    --switch-off: color-mix(in srgb, var(--paper) 18%, var(--ink));
+    --switch-off: color-mix(in srgb, var(--paper) 62%, var(--ink));
     --switch-on: color-mix(in srgb, var(--teal) 60%, var(--paper));
-    --switch-thumb: var(--ink);
+    --switch-knob: var(--ink);
     --switch-label: var(--ink);
     --focus: var(--paper);
     --backdrop: rgb(0 0 0 / 62%);
@@ -464,10 +466,10 @@ textarea::placeholder {
      can never drift apart. */
   --switch-track: 44px;
   --switch-block: 24px;
-  --switch-thumb: 18px;
+  --switch-knob-size: 18px;
   --switch-gutter: 3px;
-  --switch-travel: calc(var(--switch-track) - var(--switch-thumb) - var(--switch-gutter) * 2);
-  --switch-slot: calc(var(--switch-track) - var(--switch-thumb) - var(--switch-gutter));
+  --switch-travel: calc(var(--switch-track) - var(--switch-knob-size) - var(--switch-gutter) * 2);
+  --switch-slot: calc(var(--switch-track) - var(--switch-knob-size) - var(--switch-gutter));
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -511,10 +513,10 @@ textarea::placeholder {
   position: absolute;
   inset-block-start: var(--switch-gutter);
   inset-inline-start: var(--switch-gutter);
-  inline-size: var(--switch-thumb);
-  block-size: var(--switch-thumb);
+  inline-size: var(--switch-knob-size);
+  block-size: var(--switch-knob-size);
   border-radius: 50%;
-  background: var(--switch-thumb);
+  background: var(--switch-knob);
   box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
   transition: translate 120ms ease-out;
 }
