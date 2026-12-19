@@ -5,10 +5,10 @@ node_modules/
 coverage/
 
 # Build output and packaged extension
-build/
+dist/
 *.crx
 
-# Signing keys (build/audion.pem holds the extension identity)
+# Signing keys (dist/packed/audion-<version>.pem holds the extension identity)
 *.pem
 
 # Logs

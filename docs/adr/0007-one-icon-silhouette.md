@@ -12,11 +12,11 @@ The same mismatch reached the popup, which rendered `unmuted.svg` inline at 15px
 
 Every icon source draws the same `rect` backdrop (`width="24" height="24" rx="4.5"`), and only the fill colour distinguishes Muted from Unmuted. Each state keeps its own SVG and its own PNG per size, so the worker still picks a complete icon set per tab.
 
-`scripts/make-icons.js` renders every PNG from its SVG — default, Muted, and Unmuted at 16, 24, and 32 — so the raster set cannot drift from the vector source. The manifest declares 16, 24, 32, 48, and 128 for the extension icon and 16, 24, and 32 for the default action icon, matching the sizes the worker requests at runtime.
+`scripts/make-icons.ts` renders every PNG from its SVG — default, Muted, and Unmuted at 16, 24, and 32 — so the raster set cannot drift from the vector source. The manifest declares 16, 24, 32, 48, and 128 for the extension icon and 16, 24, and 32 for the default action icon, matching the sizes the worker requests at runtime.
 
 ## Consequences
 
 - The toolbar badge keeps one outline while the mute state changes, including across worker restarts and the first paint of a fresh install.
 - Regenerating icons is a single command (`npm run icons`) and no PNG is edited by hand, so a future artwork change cannot leave a stale size behind.
-- The shape is now a manifest of intent rather than a convention: `tests/icons.test.js` fails when a state icon's backdrop differs from the default one, or when a shipped state PNG is missing at a size the worker asks for.
-- `scripts/validate.js` also fails when the manifest or the runtime icon paths name a PNG that is not on disk.
+- The shape is now a manifest of intent rather than a convention: `tests/icons.test.ts` fails when a state icon's backdrop differs from the default one, or when a shipped state PNG is missing at a size the worker asks for.
+- `scripts/check.ts` also fails when the manifest or the runtime icon paths name a PNG that is not on disk.

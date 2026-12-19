@@ -3,7 +3,7 @@
 - Use [GLOSSARY.md](GLOSSARY.md) for domain terms and record durable trade-offs in [docs/adr](docs/adr).
 - `.agents/skills` is gitignored; restore the pinned skills with `npx skills install` after a fresh clone.
 - A single script or bounded fix needs no design doc: settle the open decisions inline, then build. Reserve the design-doc gate for changes that alter extension/ behaviour or persisted storage.
-- Keep the extension directly loadable from extension/ as Chromium MV3. Use native ES modules, HTML, and CSS, with npm and Node for local checks. Justify any new dependency or permission against a concrete requirement.
+- Keep the extension Chromium MV3, written in native ES modules, HTML, and CSS, with npm and Node for local checks. Sources live in extension/ as TypeScript, so Chromium cannot load that directory directly: build with `npm run build` and load dist/unpacked/ unpacked (see [ADR 0009](docs/adr/0009-package-crx-with-node.md)). Justify any new dependency or permission against a concrete requirement.
 - Keep URL and matching logic independent of browser APIs. Put persistence and write ordering in storage, browser event coordination and mute ownership in background, and UI rendering and input in popup.
 - Register worker listeners synchronously. Read the current tab and its mute ownership before setting audio state. Reconcile the affected tab on navigation and reconcile all accessible tabs when the rule text changes.
 - Send each popup edit to the spanning service worker as it happens. Run writes through its queue, preserve overlapping input as recoverable drafts, and report success after storage confirms persistence.
