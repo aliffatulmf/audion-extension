@@ -19,8 +19,10 @@ Audion is a Chromium-based extension. It mutes tabs by hostname, URL, or regex r
 
 ### Popup
 
-- Speaker icon per mute state, mirrored by an **On** / **Off** pill.
+- Mute state shown as a coloured dot and word (**On** when muted, **Off** when not), matching the toolbar icon.
+- Mute Domain and Mute URL share one segmented control for the current tab.
 - Autosaves each edit, applies rules on editor exit. Closing the popup never loses work.
+- Mute All Tabs and Incognito Auto-Mute sit below the editor, always visible.
 - Rule syntax in a dismissible help dialog, opened from the info icon by the editor label.
 
 ## Privacy

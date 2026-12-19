@@ -13,67 +13,25 @@
       <header class="header">
         <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
         <h1>Audion</h1>
+        <span id="mute-state" class="audio-state" role="status" hidden>
+          <span class="state-dot" aria-hidden="true"></span>
+          <span id="mute-label"></span>
+        </span>
       </header>
 
       <section class="current" aria-label="Current tab">
-        <div class="tab-heading">
-          <div class="tab-id">
-            <p id="hostname" class="hostname">Loading tab…</p>
-            <p id="url" class="url-preview" hidden></p>
-          </div>
-          <div class="tab-status">
-            <span id="mute-state" class="pill audio-state" role="status" hidden>
-              <span id="mute-label"></span>
-            </span>
-          </div>
+        <div class="tab-id">
+          <p id="hostname" class="hostname">Loading tab…</p>
+          <p id="url" class="url-preview" hidden></p>
         </div>
 
-        <div class="actions tab-actions">
+        <div class="actions tab-actions" role="group" aria-label="Mute this tab">
           <button id="toggle-hostname" type="button" disabled></button>
           <button id="toggle-url" type="button" disabled></button>
         </div>
 
         <p id="tab-notice" class="notice" role="status" hidden></p>
       </section>
-
-      <details id="mute-settings" class="mute-settings">
-        <summary>Advanced</summary>
-        <div class="mute-body">
-          <label class="switch-row">
-            <span id="mute-all-label" class="switch-label">Mute All Tabs</span>
-            <span class="switch">
-              <input
-                id="toggle-mute-all"
-                type="checkbox"
-                role="switch"
-                aria-labelledby="mute-all-label"
-                disabled
-              />
-              <span class="switch-thumb" aria-hidden="true"></span>
-              <span class="switch-text switch-on" aria-hidden="true">On</span>
-              <span class="switch-text switch-off" aria-hidden="true">Off</span>
-            </span>
-          </label>
-          <label class="switch-row">
-            <span id="incognito-auto-mute-label" class="switch-label">Incognito Auto-Mute</span>
-            <span class="switch">
-              <input
-                id="toggle-incognito-auto-mute"
-                type="checkbox"
-                role="switch"
-                aria-labelledby="incognito-auto-mute-label"
-                disabled
-              />
-              <span class="switch-thumb" aria-hidden="true"></span>
-              <span class="switch-text switch-on" aria-hidden="true">On</span>
-              <span class="switch-text switch-off" aria-hidden="true">Off</span>
-            </span>
-          </label>
-          <p id="private-access" class="private-access" hidden>
-            Allow Audion in Incognito or InPrivate in your browser’s extension settings.
-          </p>
-        </div>
-      </details>
 
       <section class="editor">
         <div class="editor-heading">
@@ -120,6 +78,42 @@
           <p id="rule-issues-label"></p>
           <ul id="issue-list"></ul>
         </div>
+      </section>
+
+      <section class="settings" aria-label="Preferences">
+        <label class="switch-row">
+          <span id="mute-all-label" class="switch-label">Mute All Tabs</span>
+          <span class="switch">
+            <input
+              id="toggle-mute-all"
+              type="checkbox"
+              role="switch"
+              aria-labelledby="mute-all-label"
+              disabled
+            />
+            <span class="switch-thumb" aria-hidden="true"></span>
+            <span class="switch-text switch-on" aria-hidden="true">On</span>
+            <span class="switch-text switch-off" aria-hidden="true">Off</span>
+          </span>
+        </label>
+        <label class="switch-row">
+          <span id="incognito-auto-mute-label" class="switch-label">Incognito Auto-Mute</span>
+          <span class="switch">
+            <input
+              id="toggle-incognito-auto-mute"
+              type="checkbox"
+              role="switch"
+              aria-labelledby="incognito-auto-mute-label"
+              disabled
+            />
+            <span class="switch-thumb" aria-hidden="true"></span>
+            <span class="switch-text switch-on" aria-hidden="true">On</span>
+            <span class="switch-text switch-off" aria-hidden="true">Off</span>
+          </span>
+        </label>
+        <p id="private-access" class="private-access" hidden>
+          Allow Audion in Incognito or InPrivate in your browser’s extension settings.
+        </p>
       </section>
 
       <section id="draft-panel" class="draft" aria-label="Conflicting drafts" hidden>
