@@ -30,6 +30,11 @@
           <button id="toggle-url" type="button" disabled></button>
         </div>
 
+        <div class="actions tab-actions exclude-actions" role="group" aria-label="Exclude this tab">
+          <button id="toggle-exclude-hostname" type="button" disabled></button>
+          <button id="toggle-exclude-url" type="button" disabled></button>
+        </div>
+
         <p id="tab-notice" class="notice" role="status" hidden></p>
       </section>
 
@@ -133,6 +138,10 @@
           <li>Domain: <code>example.com</code> also matches its subdomains.</li>
           <li>URL: <code>example.com/api</code> (HTTP and HTTPS) or <code>https://example.com/api</code>.</li>
           <li>Regex: <code>/^https?:\/\/example\.com\//</code> tests the tab URL.</li>
+          <li>
+            Exclude: <code>!example.com</code> or <code>!https://example.com/api</code>; exclusions win over
+            all rules and both switches.
+          </li>
         </ol>
         <button id="close-modal" class="close-button" type="button" aria-label="Close">
           <svg

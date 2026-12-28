@@ -280,6 +280,10 @@ textarea {
   gap: 0;
   margin-block-start: 10px;
 }
+.exclude-actions {
+  margin-block-start: 8px;
+}
+
 .tab-actions button {
   min-block-size: 34px;
   padding: 5px 10px;

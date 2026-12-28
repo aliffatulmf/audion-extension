@@ -77,6 +77,106 @@ describe("exact URL matching", () => {
   });
 });
 
+describe("exclusions", () => {
+  it("parses domain, exact URL, and scheme-less URL exclusions", () => {
+    const { lines, issues } = parseRules(
+      "!example.com\n!https://example.com/api\n!example.com/api\n# !commented.test"
+    );
+    assert.equal(issues.length, 0);
+    assert.deepEqual(
+      lines.map(({ kind, key }) => [kind, key]),
+      [
+        ["exclude-hostname", "example.com"],
+        ["exclude-url", "https://example.com/api"],
+        ["exclude-url", "http://example.com/api\nhttps://example.com/api"],
+      ]
+    );
+  });
+
+  it("rejects regex exclusions and malformed exclusions", () => {
+    const { lines, issues } = parseRules("!/pattern/\n!\n!bad host\n!!example.com\n!example.com");
+    assert.deepEqual(
+      lines.map(({ kind }) => kind),
+      ["exclude-hostname"]
+    );
+    assert.deepEqual(
+      issues.map(({ line }) => line),
+      [1, 2, 3, 4]
+    );
+    assert.match(issues[0].message, /Regex exclusions are not supported/u);
+  });
+
+  it("normalizes exclusion hostnames and URLs", () => {
+    const { lines } = parseRules("! EXAMPLE.COM. \n!HTTPS://EXAMPLE.COM:443/Path");
+    assert.equal(lines[0].kind, "exclude-hostname");
+    assert.equal(lines[0].key, "example.com");
+    assert.equal(lines[1].kind, "exclude-url");
+    assert.equal(lines[1].key, "https://example.com/Path");
+  });
+});
+
+describe("exclusion matching", () => {
+  it("excludes domains and subdomains, and exact URLs", () => {
+    const rules = compileRules("!example.com\n!https://quiet.test/episode\nquiet.test");
+    assert.equal(rules.excluded(parseWebUrl("https://example.com/")), true);
+    assert.equal(rules.excluded(parseWebUrl("https://a.b.example.com/x")), true);
+    assert.equal(rules.excluded(parseWebUrl("https://fakeexample.com/")), false);
+    assert.equal(rules.excluded(parseWebUrl("https://quiet.test/episode")), true);
+    assert.equal(rules.excluded(parseWebUrl("https://quiet.test/other")), false);
+    assert.equal(rules.matches(parseWebUrl("https://quiet.test/episode")), false);
+    assert.equal(rules.matches(parseWebUrl("https://quiet.test/other")), true);
+    assert.equal(rules.matches(parseWebUrl("https://example.com/")), false);
+    assert.equal(rules.matchesDomainOrUrl(parseWebUrl("https://quiet.test/episode")), false);
+  });
+
+  it("overrides regex rules too", () => {
+    const rules = compileRules("/episode/\n!https://quiet.test/episode");
+    assert.equal(rules.matches(parseWebUrl("https://quiet.test/episode")), false);
+    assert.equal(rules.matches(parseWebUrl("https://quiet.test/episode-2")), true);
+  });
+
+  it("handles scheme-less URL exclusions for both schemes", () => {
+    const rules = compileRules("!example.com/api");
+    assert.equal(rules.excluded(parseWebUrl("http://example.com/api")), true);
+    assert.equal(rules.excluded(parseWebUrl("https://example.com/api")), true);
+    assert.equal(rules.excluded(parseWebUrl("https://example.com/other")), false);
+  });
+
+  it("handles IP host exclusions and null URLs", () => {
+    const rules = compileRules("!127.0.0.1");
+    assert.equal(rules.excluded(parseWebUrl("http://127.0.0.1/")), true);
+    assert.equal(rules.excluded(parseWebUrl("http://127.0.0.2/")), false);
+    assert.equal(rules.excluded(null), false);
+    assert.equal(rules.excluded(undefined), false);
+  });
+
+  it("reports exclusion membership", () => {
+    const url = parseWebUrl("https://sub.example.com/a?x=1");
+    const text = "example.com\n!example.com\n!https://sub.example.com/a?x=1\n";
+    const rules = compileRules(text);
+    assert.deepEqual(rules.membership(url), {
+      hostname: false,
+      url: false,
+      canToggleHostname: true,
+      excludeHostname: false,
+      excludeUrl: true,
+      excluded: true,
+    });
+  });
+
+  it("toggles exclusion lines in Rule text", () => {
+    const url = parseWebUrl("https://sub.example.com/a?x=1");
+    const base = "alpha.test\r\n";
+    const added = setRuleMembership(base, "exclude-hostname", url, true);
+    assert.equal(added, "alpha.test\r\n!sub.example.com");
+    assert.equal(setRuleMembership(added, "exclude-hostname", url, false), "alpha.test\r\n");
+    const addedUrl = setRuleMembership(base, "exclude-url", url, true);
+    assert.equal(addedUrl, "alpha.test\r\n!https://sub.example.com/a?x=1");
+    assert.equal(setRuleMembership(addedUrl, "exclude-url", url, false), "alpha.test\r\n");
+    assert.equal(setRuleMembership(base, "exclude-hostname", null, true), base);
+  });
+});
+
 describe("invalid rules", () => {
   it("skips blanks and comments, keeps rules", () => {
     const text =
@@ -183,6 +283,9 @@ describe("membership", () => {
       hostname: false,
       url: true,
       canToggleHostname: true,
+      excludeHostname: false,
+      excludeUrl: false,
+      excluded: false,
     });
     const removed = setRuleMembership(text, "url", url, false);
     assert.equal(removed, " # Keep  \r\nexample.com\r\n");

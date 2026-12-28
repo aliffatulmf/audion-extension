@@ -77,8 +77,10 @@ export const desiredMute = ({
   if (typeof mutedInfo?.muted !== "boolean") {
     return;
   }
+  const url = parseWebUrl(tab.url);
+  const excluded = rules.excluded(url);
   const shouldMute =
-    muteAll || (incognitoAutoMute && tab.incognito === true) || rules.matches(parseWebUrl(tab.url));
+    !excluded && (muteAll || (incognitoAutoMute && tab.incognito === true) || rules.matches(url));
   if (!mutedInfo.muted && shouldMute) {
     return true;
   }

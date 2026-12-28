@@ -60,6 +60,9 @@ interface TabInfo {
   hostname: boolean;
   url: boolean;
   canToggleHostname: boolean;
+  excludeHostname: boolean;
+  excludeUrl: boolean;
+  excluded: boolean;
 }
 
 interface Inspection {
@@ -95,6 +98,8 @@ const $ = <T extends Element>(id: string): T => {
 const rules = $<HTMLTextAreaElement>("rules");
 const hostnameButton = $<HTMLButtonElement>("toggle-hostname");
 const urlButton = $<HTMLButtonElement>("toggle-url");
+const excludeHostnameButton = $<HTMLButtonElement>("toggle-exclude-hostname");
+const excludeUrlButton = $<HTMLButtonElement>("toggle-exclude-url");
 const incognitoToggle = $<HTMLInputElement>("toggle-incognito-auto-mute");
 const muteAllToggle = $<HTMLInputElement>("toggle-mute-all");
 const retryButton = $<HTMLButtonElement>("retry");
@@ -142,8 +147,14 @@ const renderActions = (save: AutosaveView): void => {
   const labels = actionLabels(currentTab);
   hostnameButton.textContent = labels.hostname;
   urlButton.textContent = labels.url;
-  hostnameButton.disabled = unavailable || currentTab?.canToggleHostname !== true;
-  urlButton.disabled = unavailable;
+  excludeHostnameButton.textContent = labels.excludeHostname;
+  excludeUrlButton.textContent = labels.excludeUrl;
+  const excluded = currentTab?.excluded === true;
+  const domainUnavailable = unavailable || currentTab?.canToggleHostname !== true;
+  hostnameButton.disabled = unavailable || excluded || currentTab?.canToggleHostname !== true;
+  urlButton.disabled = unavailable || excluded;
+  excludeHostnameButton.disabled = domainUnavailable;
+  excludeUrlButton.disabled = unavailable;
   applyDraftButton.disabled = writing || save.localTextWins;
   discardDraftButton.disabled = writing || save.localTextWins;
   for (const { toggle } of preferenceToggles) {
@@ -218,7 +229,9 @@ const renderTabState = (data: Inspection): void => {
     mute.dataset.tone = muted ? "muted" : "unmuted";
   }
   let tabMessage = data.warning;
-  if (removedRuleNotice && tab.matches) {
+  if (tab.excluded) {
+    tabMessage = "Excluded from muting.";
+  } else if (removedRuleNotice && tab.matches) {
     tabMessage = "Another rule still matches.";
   } else if (removedRuleNotice && tab.incognito && state?.incognitoAutoMute === true) {
     tabMessage = "Incognito Auto-Mute keeps this tab muted.";
@@ -334,17 +347,32 @@ const changeRules = (
   });
 };
 
-const toggle = (kind: MembershipKind): void => {
+const toggle = (kind: "hostname" | "url"): void => {
   const tab = currentTab;
   if (tab?.supported !== true || currentTabRevision !== state?.revision) {
     return;
   }
-  const enabled = !tab[kind];
+  const enabled = !(kind === "hostname" ? tab.hostname : tab.url);
   const { id, page } = tab;
   void changeRules(
     () => ({ type: "set-membership", tabId: id, page, kind, enabled }),
     () => {
       removedRuleNotice = !enabled && currentTab?.id === id && currentTab?.page === page;
+    }
+  );
+};
+
+const toggleExclude = (kind: "exclude-hostname" | "exclude-url"): void => {
+  const tab = currentTab;
+  if (tab?.supported !== true || currentTabRevision !== state?.revision) {
+    return;
+  }
+  const enabled = !(kind === "exclude-hostname" ? tab.excludeHostname : tab.excludeUrl);
+  const { id, page } = tab;
+  void changeRules(
+    () => ({ type: "set-membership", tabId: id, page, kind, enabled }),
+    () => {
+      removedRuleNotice = false;
     }
   );
 };
@@ -436,6 +464,8 @@ retryButton.addEventListener("click", () => {
 });
 hostnameButton.addEventListener("click", () => toggle("hostname"));
 urlButton.addEventListener("click", () => toggle("url"));
+excludeHostnameButton.addEventListener("click", () => toggleExclude("exclude-hostname"));
+excludeUrlButton.addEventListener("click", () => toggleExclude("exclude-url"));
 for (const preference of preferenceToggles) {
   preference.toggle.addEventListener("change", () => {
     void togglePreference(preference);

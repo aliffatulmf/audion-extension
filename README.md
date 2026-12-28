@@ -16,11 +16,13 @@ Audion is a Chromium-based extension. It mutes tabs by hostname, URL, or regex r
 - After a manual unmute, domain, subdomain, and exact URL rules mute again. Regex-only match: manual unmute stays when both broader preferences are off.
 - **Mute All Tabs**: mutes every accessible tab in every window, private windows included. Overrides rules.
 - **Incognito Auto-Mute**: mutes private-window tabs on open. On by default after private-window access is allowed.
+- Exclusions (`!example.com`, `!https://example.com/path` in Rule text) override all rules and both switches; an excluded tab is never muted by Audion.
 
 ### Popup
 
 - Mute state shown as a coloured dot and word (**On** when muted, **Off** when not), matching the toolbar icon.
 - Mute Domain and Mute URL share one segmented control for the current tab.
+- Exclude Domain and Exclude URL sit in a second segmented row under them; while a tab is excluded, the Mute buttons are disabled.
 - Autosaves each edit, applies rules on editor exit. Closing the popup never loses work.
 - Mute All Tabs and Incognito Auto-Mute sit below the editor, always visible.
 - Rule syntax in a dismissible help dialog, opened from the info icon by the editor label.

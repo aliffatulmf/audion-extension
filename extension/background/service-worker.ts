@@ -141,7 +141,7 @@ const setMembership = async (message: WorkerMessage): Promise<{ state: RuleState
     !Number.isInteger(tabId) ||
     typeof page !== "string" ||
     typeof enabled !== "boolean" ||
-    (kind !== "hostname" && kind !== "url")
+    (kind !== "hostname" && kind !== "url" && kind !== "exclude-hostname" && kind !== "exclude-url")
   ) {
     throw new Error("Invalid rule change.");
   }
@@ -242,10 +242,12 @@ createTabEvents({
   audioIcon,
   async shouldRemute(tab) {
     const { text, incognitoAutoMute, muteAll } = await storage.read();
+    const url = parseWebUrl(tab?.url);
+    if (rulesFor(text).excluded(url)) {
+      return false;
+    }
     return (
-      muteAll ||
-      (tab?.incognito === true && incognitoAutoMute) ||
-      rulesFor(text).matchesDomainOrUrl(parseWebUrl(tab?.url))
+      muteAll || (tab?.incognito === true && incognitoAutoMute) || rulesFor(text).matchesDomainOrUrl(url)
     );
   },
   reportFailure,

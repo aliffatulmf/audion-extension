@@ -69,6 +69,35 @@ describe("mute all tabs", () => {
     }
   });
 });
+describe("exclusions", () => {
+  it("outranks mute all tabs, incognito auto-mute, and rules", () => {
+    const rules = compileRules("!quiet.test\nquiet.test");
+    const excluded = (tab: TabSnapshot, options: Omit<MuteOptions, "tab" | "rules" | "extensionId">) =>
+      desiredMute({ tab, rules, extensionId, ...options });
+    assert.equal(
+      excluded({ url: quiet, mutedInfo: ownMute }, { muteAll: true, incognitoAutoMute: true }),
+      false
+    );
+    assert.equal(excluded({ url: quiet, mutedInfo: ownMute, incognito: true }, { muteAll: true }), false);
+    assert.equal(excluded({ url: quiet, mutedInfo: unmuted }, { muteAll: true }), undefined);
+    assert.equal(excluded({ url: quiet, mutedInfo: userMute }, { muteAll: true }), undefined);
+    assert.equal(excluded({ url: quiet, mutedInfo: otherMute }, { muteAll: true }), undefined);
+  });
+
+  it("releases an excluded tab when it is reconciled", async () => {
+    const { controller, calls, changeRules } = setup();
+    changeRules("quiet.test");
+    await controller.reconcileAll();
+    calls.length = 0;
+    changeRules("!quiet.test\nquiet.test");
+    await controller.reconcileAll();
+    assert.deepEqual(calls, [
+      [1, false],
+      [2, false],
+    ]);
+  });
+});
+
 const setup = () => {
   type FixtureTab = TabSnapshot & { windowId?: number };
   const records = new Map<number, FixtureTab>([

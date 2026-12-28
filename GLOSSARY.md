@@ -14,7 +14,11 @@ Audion applies locally configured audio rules to browser tabs in regular and aut
 
 **Regex rule**: A JavaScript regular expression matched against the complete serialized tab URL.
 
-**Rule membership**: The presence of a corresponding **Domain rule** or **Exact URL rule** in the **Rule text**.
+**Exclusion rule**: A rule that prevents muting for a domain and its subdomains, or for one exact URL. It outranks every other mute source.
+
+**Excluded tab**: A tab whose URL satisfies an **Exclusion rule**. Audion never mutes it.
+
+**Rule membership**: The presence of a corresponding **Domain rule**, **Exact URL rule**, or exclusion in the **Rule text**.
 
 **Editor session**: One popup's continuous claim on the **Rule text** it is editing. It ends when the popup closes, when the **Rule text** changes underneath it, or when a **Conflicting draft** is created for it.
 
@@ -24,7 +28,7 @@ Audion applies locally configured audio rules to browser tabs in regular and aut
 
 **Incognito Auto-Mute**: The preference for keeping all tabs muted across authorized private windows, including newly opened tabs. It defaults to On and applies independently of a **Rule match**.
 
-**Mute All Tabs**: The preference for keeping every accessible tab muted in every window, including private windows and tabs without a URL. It defaults to Off and outranks **Rule match** and **Incognito Auto-Mute** while On. It applies independently of a **Rule match**.
+**Mute All Tabs**: The preference for keeping every accessible tab muted in every window, including private windows and tabs without a URL. It defaults to Off and outranks **Rule match** and **Incognito Auto-Mute** while On. It applies independently of a **Rule match**. An **Exclusion rule** outranks it.
 
 **Effective mute state**: Whether the browser currently mutes a tab.
 

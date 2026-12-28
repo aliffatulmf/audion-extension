@@ -448,6 +448,46 @@ describe("rule membership from the popup", () => {
   });
 });
 
+describe("exclusions", () => {
+  it("keeps an excluded tab unmuted even with Mute All Tabs on", async () => {
+    const { normal, privateTab, popup, boot, runtime } = harness();
+    await boot({ text: "!quiet.test\nquiet.test", incognitoAutoMute: true, muteAll: true });
+    runtime.onStartup.fire();
+    await waitFor(() => normal.mutedInfo?.muted === false && privateTab.mutedInfo?.muted === false);
+    normal.mutedInfo = { muted: false, reason: "user" };
+    const inspected = (await popup({ type: "inspect", tabId: 1 })).data;
+    assert.equal(inspected.tab.excluded, true);
+    assert.equal(inspected.tab.matches, false);
+  });
+
+  it("excludes and unexcludes a tab through set-membership", async () => {
+    const { normal, popup, boot } = harness();
+    await boot({ incognitoAutoMute: false, muteAll: true });
+    await popup({
+      type: "set-membership",
+      kind: "exclude-hostname",
+      enabled: true,
+      tabId: 1,
+      page: normal.url,
+    });
+    await waitFor(() => normal.mutedInfo?.muted === false);
+    const excluded = (await popup({ type: "inspect", tabId: 1 })).data;
+    assert.equal(excluded.tab.excluded, true);
+    assert.equal(excluded.tab.excludeHostname, true);
+    await popup({
+      type: "set-membership",
+      kind: "exclude-hostname",
+      enabled: false,
+      tabId: 1,
+      page: normal.url,
+    });
+    await waitFor(() => normal.mutedInfo?.muted === true);
+    const restored = (await popup({ type: "inspect", tabId: 1 })).data;
+    assert.equal(restored.tab.excluded, false);
+    assert.equal(restored.tab.excludeHostname, false);
+  });
+});
+
 describe("toolbar icon", () => {
   it("waits for a tab to have a URL before showing its state", async () => {
     const { records, icons, titles, tabs, boot } = harness();
