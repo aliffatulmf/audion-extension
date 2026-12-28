@@ -42,17 +42,17 @@ const template = (version: string): ExtensionManifest => ({
     default_title: "Audion",
     default_popup: "popup/popup.html",
     default_icon: {
-      "16": "assets/icons/icon-16.png",
-      "24": "assets/icons/icon-24.png",
-      "32": "assets/icons/icon-32.png",
+      "16": "assets/icons/audio-16.png",
+      "24": "assets/icons/audio-24.png",
+      "32": "assets/icons/audio-32.png",
     },
   },
   icons: {
-    "16": "assets/icons/icon-16.png",
-    "24": "assets/icons/icon-24.png",
-    "32": "assets/icons/icon-32.png",
-    "48": "assets/icons/icon-48.png",
-    "128": "assets/icons/icon-128.png",
+    "16": "assets/icons/audio-16.png",
+    "24": "assets/icons/audio-24.png",
+    "32": "assets/icons/audio-32.png",
+    "48": "assets/icons/audio-48.png",
+    "128": "assets/icons/audio-128.png",
   },
 });
 
